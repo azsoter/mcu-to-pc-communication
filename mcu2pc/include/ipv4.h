@@ -1,0 +1,42 @@
+/*
+ * ipv4.h
+ *
+ *  Created on: Feb 10, 2021
+ *      Author: Andras Zsoter andras.zsoter@aequorix.com
+ *
+ *      Copyright (c) Andras Zsoter 2021-2024. All rights reserved.
+ */
+
+#ifndef IPV4_H_
+#define IPV4_H_
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+#if defined(NETWORK_IPV4_SUPPORTED)
+extern void print_ip4_address(ip4_address_t ipaddr, const char *name);
+extern void print_ip4_header(struct ip4_header *header);
+extern int create_ip4_header(const network_packet_info_t *np, struct ip4_header *oh, uint16_t total_length);
+extern int process_arp(network_packet_info_t *np, struct etharp_header *header, int length, uint8_t *output, int output_length);
+extern int process_ipv4(network_packet_info_t *np, struct ip4_header *header, int length, uint8_t *output, int output_length);
+extern void print_arp_packet(struct etharp_header *header);
+extern int ipv4_init(void);
+extern int ipv4_init_interface(network_interface_t *net);
+
+#if defined(NETWORK_SOFTWARE_CHECKSUMS)
+extern uint16_t calculate_udp_checksum_ipv4(ip4_header_t *ih, udp_header_t *udp);
+
+#if defined(NETWORK_TCP_SUPPORTED)
+extern uint16_t calculate_tcp_checksum_ipv4(ip4_header_t *ih, tcp_segment_header_t *tcph);
+#endif // defined(NETWORK_TCP_SUPPORTED)
+
+#endif // defined(NETWORK_SOFTWARE_CHECKSUMS)
+
+#endif // defined(NETWORK_IPV4_SUPPORTED)
+
+#ifdef __cplusplus
+}
+#endif
+
+#endif /* IPV4_H_ */
