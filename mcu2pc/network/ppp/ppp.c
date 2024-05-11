@@ -17,7 +17,7 @@
 #include <os_sys.h>
 #include <serial.h>
 #include <printing.h>
-#include <debug.h>
+#include <debug_reg.h>
 
 // #define INTERNAL_PACKET_TEST 1
 #define PPP_VERBOSE_INPUT 0
