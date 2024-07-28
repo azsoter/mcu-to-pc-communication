@@ -16,7 +16,6 @@
 #include <managed_buffers.h>
 #include <packetized.h>
 #include <packetized_datagram.h>
-#include <calculate_crc.h>
 #include <hires_time.h>
 #include <arp_tables.h>
 #include <net_interface.h>
