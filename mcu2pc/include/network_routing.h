@@ -16,7 +16,7 @@ extern "C" {
 #include <network.h>
 
 extern network_interface_t *network_get_suitable_interface(const ip_address_t *my_address, const ip_address_t *remote_address, int is_ipv6);
-
+extern int populate_network_info_details(network_packet_info_t *np, uint32_t timeout_ms);
 
 #ifdef __cplusplus
 }

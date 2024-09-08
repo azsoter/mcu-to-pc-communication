@@ -288,6 +288,8 @@ struct network_packet_info
 };
 typedef struct network_packet_info network_packet_info_t;
 
+extern int is_ip_address_ipv6(const ip_address_t *ipaddr);
+
 #if defined(NETWORK_IPV6_SUPPORTED)
 extern uint16_t network_MDDS6(network_interface_t *net);
 #define IPv4_Addr(IP6) ntohl((IP6).dwords[3])

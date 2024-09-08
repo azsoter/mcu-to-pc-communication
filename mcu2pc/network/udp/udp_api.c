@@ -4,7 +4,7 @@
 *  Created on: Dec 7, 2020
 *      Author: Andras Zsoter andras.zsoter@aequorix.com
 *
-*      Copyright (c) Andras Zsoter 2020-2023.
+*      Copyright (c) Andras Zsoter 2020-2024.
 *
 * Permission is hereby granted, free of charge, to any person obtaining a copy
 * of this software and associated documentation files (the "Software"), to deal
@@ -271,7 +271,7 @@ int udp_send_packet_to(udp_socket_t *con, const uint8_t *src_buffer, int len, co
 #if defined(NETWORK_ETHERNET_SUPPORTED)
 	if (NetIF_Ethernet == net->interface_type)
 	{
-		res = fill_in_destination_hardware_address(&npi, 10000);
+		res = fill_in_destination_hardware_address(&npi, ARP_RESPONSE_TIMEOUT_MS);
 		if (0 != res)
 		{
 			return res;

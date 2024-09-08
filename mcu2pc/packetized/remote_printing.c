@@ -31,16 +31,6 @@
 #include <remote_printing.h>
 #include <stdarg.h>
 
-#if defined(USE_JAEOS)
-#include <formatted_printing.h>
-#define VSNPRINTF(STR, SIZE, FORMAT, AP) minimal_vsnprintf((STR), (SIZE), (FORMAT), (AP))
-#elif defined(USE_POSIX)
-#include <stdio.h>
-#define VSNPRINTF(STR, SIZE, FORMAT, AP) vsnprintf((STR), (SIZE), (FORMAT), (AP))
-#else
-#error OS unknown.
-#endif
-
 static char remote_print_buffer[256];
 OS_SYS_Semaphore remotePrintBufferLock;
 

@@ -4,7 +4,7 @@
 *  Created on: Nov 20, 2020
 *      Author: Andras Zsoter andras.zsoter@aequorix.com
 *
-*      Copyright (c) Andras Zsoter 2020-2023.
+*      Copyright (c) Andras Zsoter 2020-2024.
 *
 * Permission is hereby granted, free of charge, to any person obtaining a copy
 * of this software and associated documentation files (the "Software"), to deal
@@ -282,7 +282,7 @@ int tcp_user_initiate_connect(tcp_connection_t *con, const ip_address_t *peer_ad
 #if defined(NETWORK_ETHERNET_SUPPORTED)
 		if (NetIF_Ethernet == net->interface_type)
 		{
-			res = fill_in_destination_hardware_address(&(con->connection_details), 10000);
+			res = fill_in_destination_hardware_address(&(con->connection_details), ARP_RESPONSE_TIMEOUT_MS);
 		}
 #endif
 	}

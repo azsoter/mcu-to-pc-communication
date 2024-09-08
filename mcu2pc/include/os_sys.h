@@ -88,6 +88,9 @@ typedef RTOS_Time OS_SYS_Time;
 #define OS_SYS_RESULT_OK RTOS_OK
 #define OS_SYS_RESULT_TIMED_OUT RTOS_TIMED_OUT
 
+#include <formatted_printing.h>
+#define VSNPRINTF(STR, SIZE, FORMAT, AP) minimal_vsnprintf((STR), (SIZE), (FORMAT), (AP))
+
 #elif defined(USE_POSIX)
 // This section is intended for experiments running some of the protocols on a POSIX (Un*x) system
 // to test them using only a PC.
@@ -145,6 +148,9 @@ extern void os_sys_assertFailed(const char *condition, const char *file, const c
 
 extern OS_SYS_Time os_sys_get_time_ms(void);
 #define OS_SYS_GET_TIME_TICKS() os_sys_get_time_ms()
+
+#include <stdio.h>
+#define VSNPRINTF(STR, SIZE, FORMAT, AP) vsnprintf((STR), (SIZE), (FORMAT), (AP))
 
 #else
 #error Unsupported OS, please create a section for it in this file.

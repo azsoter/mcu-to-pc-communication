@@ -4,7 +4,7 @@
 *  Created on: Oct 10, 2020
 *      Author: Andras Zsoter andras.zsoter@aequorix.com
 *
-*      Copyright (c) Andras Zsoter 2020-2023.
+*      Copyright (c) Andras Zsoter 2020-2024.
 *
 * Permission is hereby granted, free of charge, to any person obtaining a copy
 * of this software and associated documentation files (the "Software"), to deal
@@ -191,6 +191,25 @@ int is_loopback_address(const ip_address_t *ip)
 	return (0x7F000000 == (*ip & 0xFF000000));
 #endif
 }
+#if defined(NETWORK_IPV6_SUPPORTED)
+// Check if an address in the internal format is an IPv6 address.
+//
+int is_ip_address_ipv6(const ip_address_t *ipaddr)
+{
+#if defined(NETWORK_IPV4_SUPPORTED)
+	if ((0 == ipaddr->dwords[0]) && (0 == ipaddr->dwords[1]) && (0 == ipaddr->dwords[2]) && (0 != ipaddr->bytes[12]))
+	{
+		return 0; // This is how we represent IPv4 addresses in the combined structure.
+	}
+#endif
+	return 1; // All the rest is IPv6.
+}
+#else
+int is_ip_address_ipv6(const ip_address_t *ipaddr)
+{
+	return 0; // If IPv6 is not supported then we don't actually have IPv6 addresses.
+}
+#endif
 // --------------------------------------------------------------------------------------------------
 int create_udp_header(const network_packet_info_t *np, struct udp_header *oh, uint16_t length)
 {
