@@ -70,6 +70,20 @@ void unlock_ipv6_router_config(void)
 }
 
 // --------------------------------------------------------------------------------------------------------------
+char *format_ip6_address(const ip6_address_t *ipaddr, char *buffer)
+{
+	SNPRINTF(buffer, 40, "%04x:%04x:%04x:%04x:%04x:%04x:%04x:%04x\r\n",
+			ntohs(ipaddr->words[0]),
+			ntohs(ipaddr->words[1]),
+			ntohs(ipaddr->words[2]),
+			ntohs(ipaddr->words[3]),
+			ntohs(ipaddr->words[4]),
+			ntohs(ipaddr->words[5]),
+			ntohs(ipaddr->words[6]),
+			ntohs(ipaddr->words[7]));
+	return buffer;
+}
+
 void print_ip6_address(const ip6_address_t *ipaddr, const char *name)
 {
 	PRINTF("%s IPv6 Address = %04x:%04x:%04x:%04x:%04x:%04x:%04x:%04x\r\n", name,

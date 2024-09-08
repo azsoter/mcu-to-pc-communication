@@ -1,11 +1,30 @@
 /*
- * network.h
- *
- *  Created on: Oct 10, 2020
- *      Author: Andras Zsoter andras.zsoter@aequorix.com
- *
- *      Copyright (c) Andras Zsoter 2020-2024. All rights reserved.
- */
+* network.h
+*
+*  Created on: Oct 10, 2020
+*      Author: Andras Zsoter andras.zsoter@aequorix.com
+*
+*      Copyright (c) Andras Zsoter 2020-2024.
+*
+* Permission is hereby granted, free of charge, to any person obtaining a copy
+* of this software and associated documentation files (the "Software"), to deal
+* in the Software without restriction, including without limitation the rights
+* to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+* copies of the Software, and to permit persons to whom the Software is
+* furnished to do so, subject to the following conditions:
+*
+* The above copyright notice and this permission notice shall be included in
+* all copies or substantial portions of the Software.
+*
+* THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+* IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+* FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+* AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+* LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+* OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
+* THE SOFTWARE.
+*
+*/
 
 #ifndef NETWORK_H_
 #define NETWORK_H_
@@ -289,8 +308,10 @@ struct network_packet_info
 typedef struct network_packet_info network_packet_info_t;
 
 extern int is_ip_address_ipv6(const ip_address_t *ipaddr);
+extern char *format_ip_address(const ip_address_t *ipaddr, char *buffer);
 
 #if defined(NETWORK_IPV6_SUPPORTED)
+#define FORMATTED_IP_ADDRESS_BUFFER_SIZE 40
 extern uint16_t network_MDDS6(network_interface_t *net);
 #define IPv4_Addr(IP6) ntohl((IP6).dwords[3])
 #define SET_IPv4_Addr(IP6, IP4) do { (IP6).dwords[0]= 0;  (IP6).dwords[1]= 0; (IP6).dwords[2]= 0; (IP6).dwords[3]= htonl((IP4)); } while(0)
@@ -299,6 +320,7 @@ extern uint16_t network_MDDS6(network_interface_t *net);
 extern const ip6_address_t ipv6_all_zeroes;
 #define IP_ADDRESS_ZERO ipv6_all_zeroes
 #else
+#define FORMATTED_IP_ADDRESS_BUFFER_SIZE 16
 #define IPv4_Addr(IP4) (IP4)
 #define SET_IPv4_Addr(IP4_D, IP4) (IP4_D) = (IP4)
 #define print_ip_address(IP4, NAME) print_ip4_address(IP4, NAME)

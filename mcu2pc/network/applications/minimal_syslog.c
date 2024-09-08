@@ -30,21 +30,22 @@
 #include <stdarg.h>
 #include <time.h>
 
-#include <syslog.h>
 #include <os_sys.h>
 #include <managed_buffers.h>
 #include <system_time.h>
 #include <printing.h>
 #include <network.h>
+#include <syslog_internal.h>
 #include <net_interface.h>
 #include <network_routing.h>
+#include <syslog.h>
 
 #if defined(SYSLOG_SUPPORT)
 
 #define SYSLOG_SPACE 0x20
 #define NILVALUE '-'
 
-// static const char *syslog_nilvalue = "-";
+static const char *syslog_nilvalue = "-";
 
 #if 0
 ip_address_t syslog_collector_address = { dwords: { 0, 0, 0, 0x0100007f } };
@@ -52,15 +53,32 @@ ip_address_t syslog_collector_address = { dwords: { 0, 0, 0, 0x0100007f } };
 ip_address_t syslog_collector_address = { dwords: { 0, 0, 0, 0x6901A8C0 } };
 #endif
 
-int format_vsyslog(char *start, int priority, const char *format, va_list ap)
+// Have some notion of app name if possible.
+const char *syslog_app_name(void)
 {
+#if defined(USE_JAEOS)
+	// On JaeOS use the name of the current task unless it does not have a name.
+	if (0 != RTOS.CurrentTask->TaskName[0])
+	{
+		return (const char *)(RTOS.CurrentTask->TaskName);
+	}
+#endif
+	// Default to NILVALUE.
+	return syslog_nilvalue;
+}
+
+int format_vsyslog(network_packet_info_t *np, char *start, int priority, const char *format, va_list ap)
+{
+	char addr_buff[FORMATTED_IP_ADDRESS_BUFFER_SIZE];
 	char *p;
+	const char *str;
 	struct tm tms;
 	system_time_t sys_time;
 	time_t tim;
 	int res;
 
-	p = start;
+	// p = start;
+	p = start + SNPRINTF(start, 8, "<%u>", priority);
 	*p++ = '1';				// Syslog protocol version number.
 	*p++ = SYSLOG_SPACE;	// Separator.
 
@@ -82,14 +100,36 @@ int format_vsyslog(char *start, int priority, const char *format, va_list ap)
 	}
 	// ----------------------------------------------------------------------
 	// Hostname
+#if 1
+	*p = 0;
+	strcat(p, format_ip_address(&(np->our_ip), addr_buff)); // Use the IP address for name for now.
+	p+= strlen(p);
+#else
 	*p++ = NILVALUE;
+#endif
 	*p++ = SYSLOG_SPACE;
+
 	// App-Name
-	*p++ = NILVALUE;
+	str = syslog_app_name();
+
+	for (; *str; str++)
+	{
+		if ((0x20 >= *str) || (0x80 <= *str))
+		{
+			*p++ = '_';
+		}
+		else
+		{
+			*p++ = *str;
+		}
+	}
+	//*p++ = NILVALUE;
 	*p++ = SYSLOG_SPACE;
+
 	// PROCID
 	*p++ = NILVALUE;
 	*p++ = SYSLOG_SPACE;
+
 	// MSGID
 	*p++ = NILVALUE;
 	*p++ = SYSLOG_SPACE;
@@ -143,7 +183,7 @@ void vsyslog(int priority, const char *format, va_list ap)
 	p = (char *)(mb->buffer);
 	p+= np.payload_offset;
 
-	len = format_vsyslog(p, priority, format, ap);
+	len = format_vsyslog(&np, p, priority, format, ap);
 
 	add_all_headers_for_udp(mb->buffer, &np, len);
 	mb->data = mb->buffer;
@@ -151,7 +191,7 @@ void vsyslog(int priority, const char *format, va_list ap)
 
 	HEXDUMP(mb->data, mb->data_length);
 
-	PRINTF("Syslog: Interface = %d\r\n", np.net->interface_type);
+	// PRINTF("Syslog: Interface = %d\r\n", np.net->interface_type);
 
 	print_all_low_level_headers(np.net, mb->buffer);
 
@@ -174,6 +214,9 @@ void syslog(int priority, const char *format, ...)
 	va_end(ap);
 }
 
+// This is a function that implements a 'syslog server' (collector) using low-level (socket free) UDP.
+// Since we don't really have anywhere to store logs it justs prints the incoming log messages on the system (serial) console.
+//
 int ProcessIncomingSyslogMessage(network_packet_info_t *np, const char *message, int length, uint8_t *output, int output_length)
 {
 	int i;

@@ -52,6 +52,12 @@ void print_arp_packet(struct etharp_header *header)
 	print_mac_address(header->tha, "Destination");
 }
 
+char *format_ip4_address(ip4_address_t ipaddr, char *buffer)
+{
+	SNPRINTF(buffer, 16, "%u.%u.%u.%u", (0x00FF & (ipaddr >> 24)), (0x00FF & (ipaddr >> 16)), (0x00FF & (ipaddr >> 8)), (0x00FF & ipaddr));
+	return buffer;
+}
+
 void print_ip4_address(ip4_address_t ipaddr, const char *name)
 {
 	PRINTF("%s IP Address = %d.%d.%d.%d\r\n", name, (0x00FF & (ipaddr >> 24)), (0x00FF & (ipaddr >> 16)), (0x00FF & (ipaddr >> 8)), (0x00FF & ipaddr));

@@ -76,10 +76,26 @@ void print_any_ip_address(const ip_address_t *ipaddr, const char *name)
 #endif
 	print_ip6_address(ipaddr, name);
 }
+
+char *format_ip_address(const ip_address_t *ipaddr, char *buffer)
+{
+#if defined(NETWORK_IPV4_SUPPORTED)
+	if (!is_ip_address_ipv6(ipaddr))
+	{
+		return format_ip4_address(ntohl(ipaddr->dwords[3]), buffer);
+	}
+#endif
+	return format_ip6_address(ipaddr, buffer);
+}
 #else
 void print_any_ip_address(const ip_address_t *ipaddr, const char *name)
 {
 	print_ip4_address(*ipaddr, name);
+}
+
+char *format_ip_address(const ip_address_t *ipaddr, char *buffer)
+{
+	return format_ip4_address(*ipaddr, buffer);
 }
 #endif
 
