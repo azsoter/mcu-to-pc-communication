@@ -42,6 +42,15 @@
 
 #if defined(SYSLOG_SUPPORT)
 
+// Some relevant RFCs:
+//
+// https://datatracker.ietf.org/doc/html/rfc5424
+// https://datatracker.ietf.org/doc/html/rfc5426
+//https://datatracker.ietf.org/doc/html/rfc3339
+
+
+#define SYSLOG_VERBOSE
+
 #define SYSLOG_SPACE 0x20
 #define NILVALUE '-'
 
@@ -139,9 +148,9 @@ int format_vsyslog(network_packet_info_t *np, char *start, int priority, const c
 	*p++ = SYSLOG_SPACE;
 	// --------------------------------
 	*p = 0;
-	res = VSNPRINTF(p, 512, format, ap); // TODO: Use a reasonable size here.
-	PUTS("SYSLOG: ");
-	HEXDUMP(start, strlen(start));
+	res = VSNPRINTF(p, p - start, format, ap);
+	//PUTS("SYSLOG: ");
+	//HEXDUMP(start, strlen(start));
 	return strlen(start);
 }
 
@@ -189,11 +198,10 @@ void vsyslog(int priority, const char *format, va_list ap)
 	mb->data = mb->buffer;
 	mb->data_length = np.payload_offset + len;
 
+#if defined(SYSLOG_VERBOSE)
 	HEXDUMP(mb->data, mb->data_length);
-
-	// PRINTF("Syslog: Interface = %d\r\n", np.net->interface_type);
-
 	print_all_low_level_headers(np.net, mb->buffer);
+#endif
 
 	res = NetInterface_Transmit_Buffer(&np, mb, ETHERNET_BUFFER_FULL_RETRIES);
 
