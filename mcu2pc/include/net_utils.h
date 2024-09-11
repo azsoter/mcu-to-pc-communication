@@ -33,10 +33,17 @@
 extern "C" {
 #endif
 
+#include <in.h>
+
 extern int tcp_server_socket(uint16_t port);
+extern int tcp_connect_to_server(const ip_address_t *ip, uint16_t our_port, uint16_t peer_port);
 
 extern int parse_ipv4_address(const char *dotted, const char *end, void *ip);
 extern int parse_ipv6_address(const char *str, const char *end, void *ip);
+
+#if defined(NETWORK_IPV6_SUPPORTED) || defined(NETWORK_IPV4_SUPPORTED)
+extern int parse_ip_address(const char *str, const char *end, ip_address_t *ip);
+#endif
 
 #define IP_PARSER_TEST
 

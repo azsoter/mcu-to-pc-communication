@@ -238,10 +238,47 @@ int parse_ipv6_address(const char *str, const char *end, void *ip)
 	return 0;
 }
 
+#if defined(NETWORK_IPV6_SUPPORTED) || defined(NETWORK_IPV4_SUPPORTED)
+int parse_ip_address(const char *str, const char *end, ip_address_t *ip)
+{
+	ip_address_t ip_addr;
+	void *dst;
+	int res;
+	memset(&ip_addr, 0, sizeof(ip_addr));
+
+#if defined(NETWORK_IPV4_SUPPORTED)
+#if defined(NETWORK_IPV6_SUPPORTED)
+	dst = &(ip_addr.dwords[3]);
+#else
+	dst = &ip_addr;
+#endif
+	res = parse_ipv4_address(str, end, dst);
+	if (0 == res)
+	{
+		*ip = ip_addr;
+		return 0;
+	}
+#endif
+
+#if defined(NETWORK_IPV6_SUPPORTED)
+	dst = &ip_addr;
+	res = parse_ipv6_address(str, end, dst);
+	if (0 == res)
+	{
+		*ip = ip_addr;
+		return 0;
+	}
+#endif
+
+	return -1;
+}
+#endif
+
 #if defined(IP_PARSER_TEST)
 #include <printing.h>
 #include <network.h>
 
+#if defined(NETWORK_IPV4_SUPPORTED)
 static int parse_dotted(const char *dotted, uint32_t *ip)
 {
 	return parse_ipv4_address(dotted, dotted + strlen(dotted), ip);
@@ -250,9 +287,21 @@ static int parse_dotted(const char *dotted, uint32_t *ip)
 static void dotted_tst(const char *s)
 {
 	uint32_t ip = 0;
-	PRINTF("%s, %d ", s, parse_dotted(s, &ip)); PRINTF("ip = %08x\r\n", ntohl(ip));
+	int res = parse_dotted(s, &ip);
+	PRINTF("%s, %d ", s, res);
+	if (0 == res)
+	{
+		PRINTF("ip = %08x ", ntohl(ip));
+		print_ip4_address(ntohl(ip), "parsed");
+	}
+	else
+	{
+		PUTS("\r\n");
+	}
 }
+#endif
 
+#if defined(NETWORK_IPV6_SUPPORTED)
 static int parse_colons(const char *addr_str, void *ip)
 {
 	return parse_ipv6_address(addr_str, addr_str + strlen(addr_str), ip);
@@ -268,16 +317,21 @@ static void colon_tst(const char *s)
 		print_ip6_address((const ip6_address_t *)ip, "Parsed");
 	}
 }
+#endif
 
 void ip_parser_test(void)
 {
 
 	PRINTF("IP Parser Test: ----------\r\n");
+#if defined(NETWORK_IPV4_SUPPORTED)
 	dotted_tst("192.168.2.32");
 	dotted_tst("192.168.2.");
 	dotted_tst("192.168.2.32.1");
 	dotted_tst(".192.168.2.32");
 	dotted_tst(".192.168.2");
+#endif
+
+#if defined(NETWORK_IPV6_SUPPORTED)
 	colon_tst("0:0:1::2:3456");
 	colon_tst("::1:2:3456");
 	colon_tst("1::2::3456");
@@ -286,6 +340,7 @@ void ip_parser_test(void)
 	colon_tst("::ffff:1234.192.168.1.2");
 	colon_tst("::ffff:1234:192.168.1.2");
 	colon_tst("1:2:3:4:ffff:1234:192.168.1.2");
+#endif
 	PRINTF("<IP Parser Test ----------\r\n");
 }
 #endif

@@ -26,11 +26,14 @@
 *
 */
 
+#include <string.h>
 #include <network.h>
 #include <in.h>
 #include <socket.h>
 #include <printing.h>
 
+// Create a server listening on the specified port.
+//
 int tcp_server_socket(uint16_t port)
 {
 	int res, s;
@@ -72,6 +75,51 @@ int tcp_server_socket(uint16_t port)
 	if (0 > res)
 	{
 		PRINTF("ERROR: %s, socket_listen(%d,1) returned=%d\r\n", __FUNCTION__, s, res);
+		socket_close(s);
+		return res;
+	}
+
+	return s;
+}
+
+int tcp_connect_to_server(const ip_address_t *ip, uint16_t our_port, uint16_t peer_port)
+{
+	struct sockaddr_in address;
+	int is_ipv6 = is_ip_address_ipv6(ip);
+	uint16_t family = is_ipv6 ? AF_INET6 : AF_INET;
+	int s = socket(AF_INET, SOCK_STREAM, 0);
+	int res;
+
+	if (0 > s)
+	{
+		PRINTF("%s(): ERROR: s=%d\r\n", __FUNCTION__, s);
+		return s;
+	}
+
+	memset(&address, 0, sizeof(address));
+	address.sin_family = family;
+	// address.sin_addr.s_addr = htonl(INADDR_ANY);
+	address.sin_port = htons(our_port);
+
+	res = socket_bind(s, (struct sockaddr *)&address, sizeof(address));
+
+	if (0 > res)
+	{
+		PRINTF("%s(): ERROR: socket_bind() has returned=%d\r\n", __FUNCTION__, res);
+		socket_close(s);
+		return res;
+	}
+
+	memset(&address, 0, sizeof(address));
+	address.sin_family = family;
+	memcpy(&(address.sin_addr), ip, sizeof(ip_address_t));
+	address.sin_port = htons(peer_port);
+
+	res = socket_connect(s, (struct sockaddr *)&address, sizeof(address), 0);
+
+	if (0 > res)
+	{
+		PRINTF("%s(): ERROR: socket_connect() has returned=%d\r\n", __FUNCTION__, res);
 		socket_close(s);
 		return res;
 	}

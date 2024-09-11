@@ -48,6 +48,9 @@ typedef uint16_t in_port_t;
 #if defined(NETWORK_IPV6_SUPPORTED)
 extern const ip6_address_t ipv6_all_zeroes;
 #define in6addr_any ipv6_all_zeroes
+typedef ip6_address_t ip_address_t;
+#else
+typedef ip4_address_t ip_address_t;
 #endif
 
 #ifdef __cplusplus
