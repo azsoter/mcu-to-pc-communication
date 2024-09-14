@@ -30,9 +30,14 @@
 #if defined(NETWORK_DNS_SUPPORT)
 #include <string.h>
 #include <os_sys.h>
+#include <managed_buffers.h>
+#include <network.h>
+#include <network_routing.h>
+#include <net_interface.h>
 #include <dns.h>
 #include <dns_internal.h>
 
+#include <printing.h>
 
 dns_server_entry_t dns_servers[NETWORK_MAX_DNS_SERVERS];
 
@@ -150,11 +155,190 @@ int retrieve_dns_server_by_index(int ix, dns_server_entry_t *entry)
 
 	return 0;
 }
+// ----------------------------------------------------------------------------------------------------------------------
+static int dns_appendchar(buffer_header_t *mb, uint8_t  c)
+{
+	if (mb->data_length >= mb->full_length)
+	{
+		return -1;
+	}
+
+	mb->data[mb->data_length++] = c;
+	return 0;
+}
+
+int build_dns_name(buffer_header_t *mb, const char *host_name, const char *end)
+{
+	uint8_t c;
+	uint8_t *cnt = &(mb->data[mb->data_length]);
+
+	if (0 > dns_appendchar(mb, 0))
+	{
+		return -1;
+	}
+
+	while(host_name < end)
+	{
+		c = (uint8_t)(*host_name++);
+
+		if ('.' != c)
+		{
+			if (0 > dns_appendchar(mb, c))
+			{
+				return -1;
+			}
+			*cnt += 1;
+		}
+		else
+		{
+			cnt = &(mb->data[mb->data_length]);
+
+			if (0 > dns_appendchar(mb, 0))
+			{
+				return -1;
+			}
+		}
+	}
+
+	if (0 > dns_appendchar(mb, 0))
+	{
+		return -1;
+	}
+
+	return 0;
+}
+
+int build_dns_hostname_resolution_request(buffer_header_t *mb, const char *hostname, const char *hostname_end)
+{
+	dns_header_t *h;
+	uint16_t id;
+	int res;
+
+	if ((0 == mb) || (0 == hostname) || (0 == hostname_end))
+	{
+		return -1;
+	}
+
+	h = (dns_header_t *) &(mb->data[mb->data_length]);
+	mb->data_length += sizeof(dns_header_t);
+	memset(h, 0, sizeof(dns_header_t));
+	id = (uint16_t)(NETWORK_RANDOM());
+	h->id = htons(id);
+	h->qdcount = htons(1);
+	h->flags = htons(DNS_HEADER_RD);
+
+	res = build_dns_name(mb, hostname, hostname_end);
+
+	if (0 > res)
+	{
+		return -1;
+	}
+
+	if (0 > dns_appendchar(mb, (uint8_t)((DNS_RR_TYPE_A) >> 8)))
+	{
+		return -1;
+	}
+
+	if (0 > dns_appendchar(mb, (uint8_t)(DNS_RR_TYPE_A)))
+	{
+		return -1;
+	}
+
+	if (0 > dns_appendchar(mb, (uint8_t)((DNS_QCLASS_IN) >> 8)))
+	{
+		return -1;
+	}
+
+	if (0 > dns_appendchar(mb, (uint8_t)(DNS_QCLASS_IN)))
+	{
+		return -1;
+	}
+
+	return 0;
+}
+
+int send_dns_hostname_resolution_request(const ip_address_t *dns_ip, const char *hostname, const char *hostname_end)
+{
+	buffer_header_t *mb;
+	int res;
+	network_packet_info_t np = { 0 };
+
+
+
+	if ((0 == dns_ip) || (0 == hostname) || (0 == hostname_end))
+	{
+		return -1;
+	}
+
+	if (hostname_end <= hostname)
+	{
+		return -1;
+	}
+
+	if (IP_EQ((*dns_ip), IP_ADDRESS_ZERO))
+	{
+			return -1; // DNS server IP is undefined.
+	}
+
+	np.peer_ip = *dns_ip;
+	np.is_ipv6 = is_ip_address_ipv6(dns_ip);
+	res = populate_network_info_details(&np, ARP_RESPONSE_TIMEOUT_MS);
+
+	if (0 != res)
+	{
+		return -1; // Failed to initialize network details.
+	}
+
+	np.protocol = IP_PROTOCOL_UDP;
+	np.our_port = 0x5588;				// **TODO** Need to pick a port more carefully.
+	np.peer_port = NETWORK_DNS_PORT;
+
+	np.payload_offset += np.net->net_udp_header_size;
+
+	mb = GetPooledBuffer(OS_SYS_TIMEOUT_FOREVER);
+
+	if (0 == mb)
+	{
+		return -1; // Could not grab a buffer to create the log message.
+	}
+
+	mb->data = mb->buffer;
+	mb->data_length = np.payload_offset;
+
+	res = build_dns_hostname_resolution_request(mb, hostname, hostname_end);
+
+	if (0 > res)
+	{
+		ReleasePooledBuffer(mb, OS_SYS_TIMEOUT_FOREVER);
+		return -1;
+	}
+
+	add_all_headers_for_udp(mb->buffer, &np, mb->data_length - np.payload_offset);
+
+	HEXDUMP(mb->data, mb->data_length);
+
+
+	res = NetInterface_Transmit_Buffer(&np, mb, ETHERNET_BUFFER_FULL_RETRIES);
+
+	if (0 > res)
+	{
+		PRINTF("%s() res = %d\r\n", __FUNCTION__, res);
+	}
+
+	// ReleasePooledBuffer(mb, OS_SYS_TIMEOUT_FOREVER);
+	return res;
+}
+// ----------------------------------------------------------------------------------------------------------------------
+int dns_test(void)
+{
+	const char *hn = "jaeos.com";
+	return send_dns_hostname_resolution_request(&(dns_servers[0].ip), hn, hn + strlen(hn));
+}
+
 int dns_init(void)
 {
 	OS_SYS_CREATESEMAPHORE(dns_server_database_lock, 1);
 	memset(dns_servers, 0, sizeof(dns_servers));
 	return 0;
 }
-
 #endif

@@ -48,6 +48,51 @@ typedef struct dns_server_entry dns_server_entry_t;
 
 extern int retrieve_dns_server_by_index(int ix, dns_server_entry_t *entry);
 
+
+// https://datatracker.ietf.org/doc/html/rfc883
+//
+struct dns_header
+{
+	uint16_t id;		// ID.
+	uint16_t flags; 	// Various flags or flag-like objects.
+	uint16_t qdcount; 	// Question count.
+	uint16_t ancount;	// Answer count.
+	uint16_t nscount;	// Name server count in the authority records.
+	uint16_t rscount;	// Addition resource record count.
+};
+typedef struct dns_header dns_header_t;
+
+#define DNS_HEADER_QR			0x8000	// Query or response (1: Response).
+#define DNS_HEADER_OPCODE_MASK	0x7800	// Opcode.
+#define DNS_HEADER_AA			0x0400	// Authoritative answer.
+#define DNS_HEADER_TC			0x0200	// Truncation. (1: Message has been truncated.)
+#define DNS_HEADER_RD			0x0100  // Recursion Desired.
+#define DNS_HEADER_RA			0x0080	// Recursion available.
+#define DNS_HEADER_Z			0x0070	// Reserved
+#define DNS_HEADER_RCODE_MASK	0x000f	// Response code.
+
+#define DNS_OPCODE_STANDARD_QUERY	0x0000	// Standard Query
+#define DNS_OPCODE_INVERSE_QUERY	0x0800	// Inverse Query
+#define DNS_OPCODE_STATUS_REQUEST	0x1000	// Server status request.
+
+#define DNS_RCODE_NO_ERROR			 0		// No error.
+#define DNS_RCODE_FORMAT_ERROR		 1		// Format error.
+#define DNS_RCODE_SERVER_FAILURE	 2		// Server failure.
+#define DNS_RCODE_NAME_ERROR		 3		// Name Error.
+#define DNS_RCODE_NOT_IMPLEMENTED	 4		// Not Implemented -- Query type not supported.
+#define DNS_RCODE_REFUSED			 5		// Refused (server refused the opration for policy reasons).
+
+#define DNS_RR_TYPE_A		 1	// Host Address
+#define DNS_RR_TYPE_NS		 2	// An authoritative name server
+#define DNS_RR_TYPE_MD		 3	// Mail destination
+#define DNS_RR_TYPE_MF		 4	// Mail forwarder
+#define DNS_RR_TYPE_CNAME	 5	// CNAME
+#define DNS_RR_TYPE_SOA		 6	// Start of a zone of authority
+#define DNS_RR_TYPE_MX		15	// Mail exchange
+#define DNS_RR_TYPE_TXT		16	// Text string
+
+#define DNS_QCLASS_IN		0x0001	// IN -- Internet.
+
 #endif
 
 #ifdef __cplusplus
