@@ -39,6 +39,10 @@
 #include <printing.h>
 #include <os_sys.h>
 
+#if defined(NETWORK_DNS_SUPPORT)
+#include <dns.h>
+#endif
+
 uint32_t dhcp_xid = 0x11223344; // This is supposed to be a random number.
 uint8_t dhcp_state = DHCP_STATE_INIT_REBOOT;
 OS_SYS_Time dhcp_last_state_transition_time = 0;
@@ -408,6 +412,11 @@ void dhcp_parse_options(const uint8_t *options, int length, dhcp_info_t *info, u
 	int i;
 	memset(info, 0, sizeof(dhcp_info_t));
 	*message_type = 0;
+#if defined(NETWORK_DNS_SUPPORT)
+	uint32_t dns_ip4;
+	ip_address_t dns_ip;
+	int j;
+#endif
 
 	for (i = 4; i < length; i++)
 	{
@@ -434,6 +443,23 @@ void dhcp_parse_options(const uint8_t *options, int length, dhcp_info_t *info, u
 				}
 				i += options[i + 1] + 1;
 				break;
+
+#if defined(NETWORK_DNS_SUPPORT)
+			case DHCP_OPTION_DNS:
+				if (4 <= options[i + 1])
+				{
+
+					for (j = i + 2; j < (i + options[i + 1] + 1); j += 4)
+					{
+						dns_ip4 = IP4_ADDRESS(options[j], options[j + 1], options[j + 2], options[j + 3]);
+						// print_ip4_address(dns_ip4, "DNS");
+						SET_IPv4_Addr(dns_ip, dns_ip4);
+						record_dns_server(&dns_ip, 0xFFFFFFFF, 0);
+					}
+				}
+				i += options[i + 1] + 1;
+				break;
+#endif
 
 			case DHCP_OPTION_IP_ADDRESS_LEASE_TIME:
 				if (4 == options[i + 1])

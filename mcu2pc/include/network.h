@@ -278,12 +278,6 @@ struct network_interface
 };
 typedef struct network_interface network_interface_t;
 // --------------------------------------------------------
-//#if defined(NETWORK_IPV6_SUPPORTED)
-//typedef ip6_address_t ip_address_t;
-//#else
-//typedef ip4_address_t ip_address_t;
-//#endif
-
 struct network_packet_info
 {
 	uint8_t *buffer;

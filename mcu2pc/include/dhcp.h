@@ -65,6 +65,7 @@ typedef struct dhcp_info dhcp_info_t;
 #define DHCP_OPTION_PAD						 0
 #define DHCP_OPTION_SUBNET_MASK  	  		 1
 #define DHCP_OPTION_ROUTER       	  		 3
+#define DHCP_OPTION_DNS						 6
 #define DHCP_OPTION_REQUESTED_IP_ADDRESS	50
 #define DHCP_OPTION_IP_ADDRESS_LEASE_TIME   51
 #define DHCP_OPTION_DHCP_MESSAGE_TYPE		53

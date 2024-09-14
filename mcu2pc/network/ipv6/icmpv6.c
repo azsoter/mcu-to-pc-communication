@@ -39,6 +39,10 @@
 #include <net_interface.h>
 #include <printing.h>
 
+#if defined(NETWORK_DNS_SUPPORT)
+#include <dns.h>
+#endif
+
 #if defined(NETWORK_SOFTWARE_ICMP_CHECKSUM)
 // Calculate the checksum for ICMPv6.
 uint16_t calculate_icmpv6_checksum(network_packet_info_t *np, icmpv6_header_t *header, int length)
@@ -745,7 +749,28 @@ int process_icmpv6(network_packet_info_t *np, icmpv6_header_t *header, int lengt
 #endif
 						}
 #endif
-
+#if defined(NETWORK_DNS_SUPPORT)
+						else if (ICMPv6_NDP_OPTION_TYPE_RDNSS == ((icmpv6_option_t *)p)->type)
+						{
+#if defined(NETWORK_VERBOSE)
+							if (0 != (network_verbose & NETWORK_VERBOSE_ICMPv6))
+							{
+								PRINTF("Option RDNSS: length = %d\r\n", ((icmpv6_option_t *)p)->length);
+								// HEXDUMP(p, 8 * ((icmpv6_option_t *)p)->length);
+							}
+#endif
+							for (i = 1; ((icmpv6_option_t *)p)->length >= ((2*i) + 1); i++)
+							{
+#if defined(NETWORK_VERBOSE)
+								if (0 != (network_verbose & NETWORK_VERBOSE_ICMPv6))
+								{
+									print_ip6_address(&(((icmpv6_option_rdnss_t *)p)->rdnss[i - 1]), "RDNS Server");
+								}
+#endif
+								record_dns_server(&(((icmpv6_option_rdnss_t *)p)->rdnss[i - 1]), ntohl(((icmpv6_option_rdnss_t *)p)->lifetime), net);
+							}
+						}
+#endif
 						p += 8 * ((icmpv6_option_t *)p)->length;
 					}
 				unlock_ipv6_router_config();

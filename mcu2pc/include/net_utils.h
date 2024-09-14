@@ -45,7 +45,7 @@ extern int parse_ipv6_address(const char *str, const char *end, void *ip);
 extern int parse_ip_address(const char *str, const char *end, ip_address_t *ip);
 #endif
 
-#define IP_PARSER_TEST
+#undef IP_PARSER_TEST
 
 #if defined(IP_PARSER_TEST)
 extern void ip_parser_test(void);

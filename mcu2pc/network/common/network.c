@@ -53,6 +53,10 @@
 #include <udp_api.h>
 #endif
 
+#if defined(NETWORK_DNS_SUPPORT)
+#include <dns.h>
+#endif
+
 #if defined(NETWORK_VERBOSE)
 
 //uint32_t network_verbose = NETWORK_VERBOSE_ERROR | NETWORK_VERBOSE_IP4 | NETWORK_VERBOSE_ARP | NETWORK_VERBOSE_ETHERNET | NETWORK_VERBOSE_DHCP;
@@ -672,9 +676,14 @@ int NetworkInit(void)
 #endif
 	LoopBackInterfaceInit();
 
+#if defined(NETWORK_DNS_SUPPORT)
+	dns_init();
+#endif
+
 #if defined(NETWORK_IPV4_SUPPORTED)
 	ipv4_init();
 #endif
+
 #if defined(NETWORK_IPV6_SUPPORTED)
 	ipv6_init();
 #endif
@@ -690,8 +699,6 @@ int NetworkInit(void)
 #if defined(NETWORK_UDP_SOCKET_INTERFACE_SUPPORTED)
 	udp_init();
 #endif
-	//net = EthernetInit();
-	//EthernetHardwareInit(net);
-	// PRINTF("sizeof(ethernet_header_t) = %u, sizeof(ip4_header_t) = %u\r\nsizeof(tcp_segment_header_t) = %u, sizeof(etharp_header_t) = %u\r\n",sizeof(ethernet_header_t), sizeof(ip4_header_t), sizeof(tcp_segment_header_t), sizeof(etharp_header_t));
+
 	return 0;
 }

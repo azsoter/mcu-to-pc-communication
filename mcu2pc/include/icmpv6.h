@@ -65,6 +65,7 @@ extern "C" {
 #define ICMPv6_NDP_OPTION_TYPE_REDIRECT_HEADER				4
 #define ICMPv6_NDP_OPTION_TYPE_MTU							5
 
+#define ICMPv6_NDP_OPTION_TYPE_RDNSS					   25 // https://datatracker.ietf.org/doc/html/rfc8106
 // --------------------------------------------------------------------------------------------------------------
 PACKED_STRUCTURE(struct icmpv6_pseudo_header
 {
@@ -109,6 +110,17 @@ PACKED_STRUCTURE(struct icmpv6_option_mtu
 	uint32_t mtu;
 });
 typedef struct icmpv6_option_mtu icmpv6_option_mtu_t;
+
+PACKED_STRUCTURE(struct icmpv6_option_rdnss
+{
+	uint8_t  type;
+	uint8_t  length;
+	uint16_t reserved;
+	uint32_t lifetime;
+	ip6_address_t rdnss[1];
+});
+typedef struct icmpv6_option_rdnss icmpv6_option_rdnss_t;
+
 
 PACKED_STRUCTURE(struct icmpv6_router_advertisement
 {
