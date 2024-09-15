@@ -62,7 +62,7 @@ struct dns_header
 };
 typedef struct dns_header dns_header_t;
 
-#define DNS_HEADER_QR			0x8000	// Query or response (1: Response).
+#define DNS_HEADER_QR			0x8000	// Query or response (Set means response).
 #define DNS_HEADER_OPCODE_MASK	0x7800	// Opcode.
 #define DNS_HEADER_AA			0x0400	// Authoritative answer.
 #define DNS_HEADER_TC			0x0200	// Truncation. (1: Message has been truncated.)
@@ -91,7 +91,14 @@ typedef struct dns_header dns_header_t;
 #define DNS_RR_TYPE_MX		15	// Mail exchange
 #define DNS_RR_TYPE_TXT		16	// Text string
 
+#define DNS_RR_TYPE_AAAA	28	// Host Address (IPv6) https://datatracker.ietf.org/doc/html/rfc3596
+
 #define DNS_QCLASS_IN		0x0001	// IN -- Internet.
+
+#define DNS_COMPRESSED_NAME_POINTER_BITS_MASK 0xC0 // In the length byte it indicates that the field is a pointer.
+
+extern uint16_t dns_client_port;
+extern int ProcessIncomingDNSResponse(network_packet_info_t *np, const dns_header_t *dh, int length, uint8_t *output, int output_length);
 
 #endif
 

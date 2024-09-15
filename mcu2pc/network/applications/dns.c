@@ -39,6 +39,8 @@
 
 #include <printing.h>
 
+uint16_t dns_client_port = NETWORK_DNS_CLIENT_PORT;
+
 dns_server_entry_t dns_servers[NETWORK_MAX_DNS_SERVERS];
 
 OS_SYS_Semaphore dns_server_database_lock;
@@ -188,6 +190,11 @@ int build_dns_name(buffer_header_t *mb, const char *host_name, const char *end)
 				return -1;
 			}
 			*cnt += 1;
+
+			if (63 < *cnt) // 'Label' length is restricted to 63 characters.
+			{
+				return -1;
+			}
 		}
 		else
 		{
@@ -208,7 +215,7 @@ int build_dns_name(buffer_header_t *mb, const char *host_name, const char *end)
 	return 0;
 }
 
-int build_dns_hostname_resolution_request(buffer_header_t *mb, const char *hostname, const char *hostname_end)
+int build_dns_hostname_resolution_request(buffer_header_t *mb, uint16_t query_type, const char *hostname, const char *hostname_end)
 {
 	dns_header_t *h;
 	uint16_t id;
@@ -224,6 +231,7 @@ int build_dns_hostname_resolution_request(buffer_header_t *mb, const char *hostn
 	memset(h, 0, sizeof(dns_header_t));
 	id = (uint16_t)(NETWORK_RANDOM());
 	h->id = htons(id);
+	PRINTF("%s: ID = 0x%04x\r\n", __FUNCTION__, id);
 	h->qdcount = htons(1);
 	h->flags = htons(DNS_HEADER_RD);
 
@@ -234,12 +242,13 @@ int build_dns_hostname_resolution_request(buffer_header_t *mb, const char *hostn
 		return -1;
 	}
 
-	if (0 > dns_appendchar(mb, (uint8_t)((DNS_RR_TYPE_A) >> 8)))
+	// if (0 > dns_appendchar(mb, (uint8_t)((DNS_RR_TYPE_A) >> 8)))
+	if (0 > dns_appendchar(mb, (uint8_t)(query_type >> 8)))
 	{
 		return -1;
 	}
 
-	if (0 > dns_appendchar(mb, (uint8_t)(DNS_RR_TYPE_A)))
+	if (0 > dns_appendchar(mb, (uint8_t)query_type))
 	{
 		return -1;
 	}
@@ -257,7 +266,7 @@ int build_dns_hostname_resolution_request(buffer_header_t *mb, const char *hostn
 	return 0;
 }
 
-int send_dns_hostname_resolution_request(const ip_address_t *dns_ip, const char *hostname, const char *hostname_end)
+int send_dns_hostname_resolution_request(const ip_address_t *dns_ip,  uint16_t query_type, const char *hostname, const char *hostname_end)
 {
 	buffer_header_t *mb;
 	int res;
@@ -290,7 +299,7 @@ int send_dns_hostname_resolution_request(const ip_address_t *dns_ip, const char 
 	}
 
 	np.protocol = IP_PROTOCOL_UDP;
-	np.our_port = 0x5588;				// **TODO** Need to pick a port more carefully.
+	np.our_port = dns_client_port;
 	np.peer_port = NETWORK_DNS_PORT;
 
 	np.payload_offset += np.net->net_udp_header_size;
@@ -305,7 +314,7 @@ int send_dns_hostname_resolution_request(const ip_address_t *dns_ip, const char 
 	mb->data = mb->buffer;
 	mb->data_length = np.payload_offset;
 
-	res = build_dns_hostname_resolution_request(mb, hostname, hostname_end);
+	res = build_dns_hostname_resolution_request(mb, query_type, hostname, hostname_end);
 
 	if (0 > res)
 	{
@@ -329,10 +338,170 @@ int send_dns_hostname_resolution_request(const ip_address_t *dns_ip, const char 
 	return res;
 }
 // ----------------------------------------------------------------------------------------------------------------------
+const uint8_t *dns_skip_name(const uint8_t *p, const uint8_t *end)
+{
+	uint8_t c;
+
+	if (p > end)
+	{
+		return p;
+	}
+
+	c = *p++;
+
+	if (DNS_COMPRESSED_NAME_POINTER_BITS_MASK == (DNS_COMPRESSED_NAME_POINTER_BITS_MASK & c))
+	{
+		// Name is a pointer.
+		return p + 1;
+	}
+
+	while(1)
+	{
+		if (0 == c)
+		{
+			return p;
+		}
+
+		p += c;
+
+		if (p > end)
+		{
+			return p;
+		}
+
+		c = *p++;
+	}
+}
+
+int ProcessIncomingDNSResponse(network_packet_info_t *np, const dns_header_t *dh, int length, uint8_t *output, int output_length)
+{
+	uint16_t id, flags, qdcount, ancount;
+	const uint8_t *p;
+	const uint8_t *end;
+	uint16_t qtype, qclass, dlen;
+	uint32_t ttl;
+	int i;
+
+	HEXDUMP(dh, length);
+	id = ntohs(dh->id);
+	flags = ntohs(dh->flags);
+
+	PRINTF("%s: ID = 0x%04x flags = 0x%04x\r\n", __FUNCTION__, id, flags);
+
+	if (DNS_HEADER_QR != (flags & DNS_HEADER_QR))
+	{
+		// Not a response.
+		return -1;
+	}
+
+	if (0 != (flags & DNS_HEADER_RCODE_MASK))
+	{
+		// There was an error.
+		return -1;
+	}
+
+	qdcount = ntohs(dh->qdcount);
+	ancount = ntohs(dh->ancount);
+
+	PRINTF("qdcount = %u ancount = %u\r\n", qdcount, ancount);
+
+	if (0 == ancount)
+	{
+		// Number of answers is zero.
+		// I guess the response is still considered to have been processed but we can't extract an IP address.
+		return 0;
+	}
+
+	p = (const uint8_t *)(dh + 1);
+	end = ((const uint8_t *)(dh)) + length;
+
+	for (i = 0; i < qdcount; i++) // Just skip over queries.
+	{
+		p = dns_skip_name(p, end);
+		p += 4;
+	}
+
+	for (i = 0; i < ancount; i++) // Process answers.
+	{
+		if (p > end)
+		{
+			return -1;
+		}
+
+		p = dns_skip_name(p, end);
+
+		if (p > (end - 3))
+		{
+			return -1;
+		}
+
+		qtype  = (256 * p[0]) + p[1];
+		qclass = (256 * p[2]) + p[3];
+
+		PRINTF("%s: type = 0x%04x class = 0x%04x\r\n", __FUNCTION__, qtype, qclass);
+
+		p += 4;
+
+		if (p > (end - 5))
+		{
+			// We ran to the end of the packet.
+			return -1;
+		}
+
+		ttl    = (0x1000000 * p[0]) + (0x10000 * p[1]) + (0x100 * p[2]) + p[3];
+		dlen   = (256 * p[4]) + p[5];
+		p += 6;
+
+		PRINTF("ttl = %u dlen = %u\r\n", ttl, dlen);
+		PRINTF("p = %p end = %p\r\n", p, end);
+
+		if (DNS_QCLASS_IN != qclass)
+		{
+			return 0;
+		}
+
+		if (0 == ttl)
+		{
+			return 0;
+		}
+
+		if ((p + dlen) > end)
+		{
+			return 0;
+		}
+
+		switch(qtype)
+		{
+			case DNS_RR_TYPE_A:
+				PUTS("A Record\r\n");
+				HEXDUMP(p, dlen);
+				break;
+
+			case DNS_RR_TYPE_AAAA:
+				PUTS("AAAA Record\r\n");
+				HEXDUMP(p, dlen);
+				break;
+
+			case DNS_RR_TYPE_CNAME:
+				PUTS("CNAME\r\n");
+				break;
+
+			default:
+				break;
+		}
+
+		p += dlen;
+	}
+
+	return 0;
+}
+// ----------------------------------------------------------------------------------------------------------------------
 int dns_test(void)
 {
-	const char *hn = "jaeos.com";
-	return send_dns_hostname_resolution_request(&(dns_servers[0].ip), hn, hn + strlen(hn));
+	//const char *hn = "jaeos.com";
+	const char *hn = "google.com";
+	//return send_dns_hostname_resolution_request(&(dns_servers[0].ip), DNS_RR_TYPE_A, hn, hn + strlen(hn));
+	return send_dns_hostname_resolution_request(&(dns_servers[0].ip), DNS_RR_TYPE_AAAA, hn, hn + strlen(hn));
 }
 
 int dns_init(void)
