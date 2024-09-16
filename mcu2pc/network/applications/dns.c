@@ -38,18 +38,31 @@
 #include <dns_internal.h>
 #include <api_error.h>
 
+#undef DNS_VERBOSE
+
 #include <printing.h>
 
+// The port number we use for the DNS client side.
+// The server is always on port 53, but we may not be able to use that as an incoming port,
+// so it is a variable here with the default defined in network_config.h.
 uint16_t dns_client_port = NETWORK_DNS_CLIENT_PORT;
 
+// The list of DNS servers we know about.
 dns_server_entry_t dns_servers[NETWORK_MAX_DNS_SERVERS];
+
+// The list of DNS queries that have not been answered yet.
 dns_hostname_query_record_t dns_outstanding_hostname_queries[NETWORK_DNS_MAX_OUTSTANDING_REQUEST];
 
+// Locks for the DNS and HOSTNAME lists.
+// We don't currently have a hostname cache, so the latter only locks the query list.
 OS_SYS_Semaphore dns_server_database_lock;
 OS_SYS_Semaphore dns_host_database_lock;
 
+// Semaphores to signal that a particular query has been answered.
 OS_SYS_Semaphore dns_query_event[NETWORK_DNS_MAX_OUTSTANDING_REQUEST];
 
+// Utility functions for the locks.
+//
 void lock_dns_list(void)
 {
 	OS_SYS_GETSEMAPHORE(dns_server_database_lock, RTOS_TIMEOUT_FOREVER);
@@ -143,6 +156,8 @@ int record_dns_server_unlocked(const ip_address_t *ip, uint32_t lifetime, const 
 	return 0;
 }
 
+// The actual API function (which locks the database first) to add (or remove) a DNS server to the list.
+//
 int record_dns_server(const ip_address_t *ip, uint32_t lifetime, const network_interface_t *net)
 {
 	int res;
@@ -154,6 +169,9 @@ int record_dns_server(const ip_address_t *ip, uint32_t lifetime, const network_i
 	return res;
 }
 
+// Retrieve a DNS server by index (so we can enumerate them), only retrieve valid DNS servers
+// with a non-zero IP address.
+//
 int retrieve_dns_server_by_index(int ix, dns_server_entry_t *entry)
 {
 	if ((ix < 0) || (ix >= NETWORK_MAX_DNS_SERVERS))
@@ -174,6 +192,9 @@ int retrieve_dns_server_by_index(int ix, dns_server_entry_t *entry)
 }
 // ----------------------------------------------------------------------------------------------------------------------
 // ----------------------------------------------------------------------------------------------------------------------
+// Append a char to a managed buffer.
+// It is used as a factor in building DNS queries.
+//
 static int dns_appendchar(buffer_header_t *mb, uint8_t  c)
 {
 	if (mb->data_length >= mb->full_length)
@@ -185,6 +206,8 @@ static int dns_appendchar(buffer_header_t *mb, uint8_t  c)
 	return 0;
 }
 
+// Add a DNS name to a query that is being built as a series of labels with a count byte and characters.
+//
 int build_dns_name(buffer_header_t *mb, const char *host_name, const char *end)
 {
 	uint8_t c;
@@ -231,6 +254,8 @@ int build_dns_name(buffer_header_t *mb, const char *host_name, const char *end)
 	return 0;
 }
 
+// Build a DNS request to resolve a host name.
+//
 int build_dns_hostname_resolution_request(buffer_header_t *mb, uint16_t id, uint16_t query_type, const char *hostname, const char *hostname_end)
 {
 	dns_header_t *h;
@@ -244,9 +269,12 @@ int build_dns_hostname_resolution_request(buffer_header_t *mb, uint16_t id, uint
 	h = (dns_header_t *) &(mb->data[mb->data_length]);
 	mb->data_length += sizeof(dns_header_t);
 	memset(h, 0, sizeof(dns_header_t));
-	//id = (uint16_t)(NETWORK_RANDOM());
 	h->id = htons(id);
+
+#if defined(DNS_VERBOSE)
 	PRINTF("%s: ID = 0x%04x\r\n", __FUNCTION__, id);
+#endif
+
 	h->qdcount = htons(1);
 	h->flags = htons(DNS_HEADER_RD);
 
@@ -281,6 +309,8 @@ int build_dns_hostname_resolution_request(buffer_header_t *mb, uint16_t id, uint
 	return 0;
 }
 
+// Build a query to resolve a host name and send it using the low-level UDP interface.
+//
 int send_dns_hostname_resolution_request(const ip_address_t *dns_ip,  uint16_t id, uint16_t query_type, const char *hostname, const char *hostname_end)
 {
 	buffer_header_t *mb;
@@ -337,19 +367,25 @@ int send_dns_hostname_resolution_request(const ip_address_t *dns_ip,  uint16_t i
 
 	add_all_headers_for_udp(mb->buffer, &np, mb->data_length - np.payload_offset);
 
+#if defined(DNS_VERBOSE)
 	HEXDUMP(mb->data, mb->data_length);
+#endif
 
 	res = NetInterface_Transmit_Buffer(&np, mb, ETHERNET_BUFFER_FULL_RETRIES);
 
+#if defined(DNS_VERBOSE)
 	if (0 > res)
 	{
 		PRINTF("%s() res = %d\r\n", __FUNCTION__, res);
 	}
+#endif
 
-	// ReleasePooledBuffer(mb, OS_SYS_TIMEOUT_FOREVER);
 	return res;
 }
 
+// Build and send a DNS query message using the previous function, but also record the query in the list of outstanding queries
+// so that the host name and some parameters can be filled in when a response comes back.
+//
 int dns_query_host_address(const ip_address_t *dns_ip, int ipv6_addr, const char *hostname, size_t hostname_length)
 {
 	static uint16_t id = 0x1234;
@@ -416,30 +452,62 @@ int dns_query_host_address(const ip_address_t *dns_ip, int ipv6_addr, const char
 	return res;
 }
 
+// This is a factor of the next function to get the host IP address out of an entry in the outstanding query list and
+// free up the slot so it can be reused.
+//
 static int dns_process_query_result(int ix, ip_address_t *host_ip, uint32_t query_timeout_ms)
 {
 	int done = 0;
 	int res;
 
-	if (0 <= res)
-	{
-		ix = res;
-		res = OS_SYS_GETSEMAPHORE(dns_query_event[ix], OS_SYS_MS_TO_TICKS(query_timeout_ms));
-		lock_host_list();
-			if (OS_SYS_RESULT_OK == res)
+	res = OS_SYS_GETSEMAPHORE(dns_query_event[ix], OS_SYS_MS_TO_TICKS(query_timeout_ms));
+	lock_host_list();
+		if (OS_SYS_RESULT_OK == res)
+		{
+			if (!IP_EQ(dns_outstanding_hostname_queries[ix].ip, IP_ADDRESS_ZERO))
 			{
-				if (!IP_EQ(dns_outstanding_hostname_queries[ix].ip, IP_ADDRESS_ZERO))
-				{
-					*host_ip = dns_outstanding_hostname_queries[ix].ip;
-					memset(&(dns_outstanding_hostname_queries[ix]), 0, sizeof(dns_hostname_query_record_t));
-					done = 1;
-				}
+				*host_ip = dns_outstanding_hostname_queries[ix].ip;
+				memset(&(dns_outstanding_hostname_queries[ix]), 0, sizeof(dns_hostname_query_record_t));
+				done = 1;
 			}
-		unlock_host_list();
-	}
+		}
+	unlock_host_list();
+
 	return done ? 0 : -1;
 }
 
+// Retrieve the IP address of a host from a particular name server.
+// If IPv6 is supported try to get the IPv6 address, if it fails, try to get an IPv4 address.
+//
+int dns_retrieve_host_address_from_server(ip_address_t *host_ip, ip_address_t *dns_ip,
+		const char *hostname, size_t hostname_length, uint32_t query_timeout_ms)
+{
+	int res;
+#if defined(NETWORK_IPV6_SUPPORTED)
+		res = dns_query_host_address(dns_ip, 1, hostname, hostname_length);
+		if (0 <= res)
+		{
+			if (0 == dns_process_query_result(res, host_ip, query_timeout_ms))
+			{
+				return 0;
+			}
+		}
+#endif
+#if defined(NETWORK_IPV4_SUPPORTED)
+		res = dns_query_host_address(dns_ip, 0, hostname, hostname_length);
+		if (0 <= res)
+		{
+			if (0 == dns_process_query_result(res, host_ip, query_timeout_ms))
+			{
+				return 0;
+			}
+		}
+#endif
+		return -1;
+}
+
+// Retrieve the host's IP address from DNS iterating through all the name servers if necessary.
+//
 int dns_retrieve_host_address(ip_address_t *host_ip, const char *hostname, size_t hostname_length, uint32_t query_timeout_ms)
 {
 	int i;
@@ -451,31 +519,18 @@ int dns_retrieve_host_address(ip_address_t *host_ip, const char *hostname, size_
 	{
 		if (0 == retrieve_dns_server_by_index(i, &dns))
 		{
-#if defined(NETWORK_IPV6_SUPPORTED)
-			res = dns_query_host_address(&(dns.ip), 1, hostname, hostname_length);
-			if (0 <= res)
+			res = dns_retrieve_host_address_from_server(host_ip, &(dns.ip), hostname, hostname_length, query_timeout_ms);
+			if (0 == res)
 			{
-				if (0 == dns_process_query_result(res, host_ip, query_timeout_ms))
-				{
-					return 0;
-				}
+				return res;
 			}
-#endif
-#if defined(NETWORK_IPV4_SUPPORTED)
-			res = dns_query_host_address(&(dns.ip), 0, hostname, hostname_length);
-			if (0 <= res)
-			{
-				if (0 == dns_process_query_result(res, host_ip, query_timeout_ms))
-				{
-					return 0;
-				}
-			}
-#endif
 		}
 	}
 	return -1;
 }
 // ----------------------------------------------------------------------------------------------------------------------
+// Skip a name that is encoded as count + characters 'label'.
+//
 const uint8_t *dns_skip_name(const uint8_t *p, const uint8_t *end)
 {
 	uint8_t c;
@@ -511,6 +566,8 @@ const uint8_t *dns_skip_name(const uint8_t *p, const uint8_t *end)
 	}
 }
 
+// Get the address information out and store it in the entry matching the id in the outstanding query list.
+//
 void dns_save_information_from_response(uint16_t id, const uint8_t *p, uint16_t byte_count, uint32_t ttl)
 {
 	int i;
@@ -548,6 +605,8 @@ void dns_save_information_from_response(uint16_t id, const uint8_t *p, uint16_t 
 	unlock_host_list();
 }
 
+// The main callback function to process an incoming DNS response, called by the low-level (raw) UDP mechanism.
+//
 int ProcessIncomingDNSResponse(network_packet_info_t *np, const dns_header_t *dh, int length, uint8_t *output, int output_length)
 {
 	uint16_t id, flags, qdcount, ancount;
@@ -557,11 +616,16 @@ int ProcessIncomingDNSResponse(network_packet_info_t *np, const dns_header_t *dh
 	uint32_t ttl;
 	int i;
 
+#if defined(DNS_VERBOSE)
 	HEXDUMP(dh, length);
+#endif
+
 	id = ntohs(dh->id);
 	flags = ntohs(dh->flags);
 
+#if defined(DNS_VERBOSE)
 	PRINTF("%s: ID = 0x%04x flags = 0x%04x\r\n", __FUNCTION__, id, flags);
+#endif
 
 	if (DNS_HEADER_QR != (flags & DNS_HEADER_QR))
 	{
@@ -578,7 +642,9 @@ int ProcessIncomingDNSResponse(network_packet_info_t *np, const dns_header_t *dh
 	qdcount = ntohs(dh->qdcount);
 	ancount = ntohs(dh->ancount);
 
+#if defined(DNS_VERBOSE)
 	PRINTF("qdcount = %u ancount = %u\r\n", qdcount, ancount);
+#endif
 
 	if (0 == ancount)
 	{
@@ -613,7 +679,9 @@ int ProcessIncomingDNSResponse(network_packet_info_t *np, const dns_header_t *dh
 		qtype  = (256 * p[0]) + p[1];
 		qclass = (256 * p[2]) + p[3];
 
+#if defined(DNS_VERBOSE)
 		PRINTF("%s: type = 0x%04x class = 0x%04x\r\n", __FUNCTION__, qtype, qclass);
+#endif
 
 		p += 4;
 
@@ -627,9 +695,10 @@ int ProcessIncomingDNSResponse(network_packet_info_t *np, const dns_header_t *dh
 		dlen   = (256 * p[4]) + p[5];
 		p += 6;
 
+#if defined(DNS_VERBOSE)
 		PRINTF("ttl = %u dlen = %u\r\n", ttl, dlen);
 		PRINTF("p = %p end = %p\r\n", p, end);
-
+#endif
 		if (DNS_QCLASS_IN != qclass)
 		{
 			return 0;
@@ -648,19 +717,25 @@ int ProcessIncomingDNSResponse(network_packet_info_t *np, const dns_header_t *dh
 		switch(qtype)
 		{
 			case DNS_RR_TYPE_A:
+#if defined(DNS_VERBOSE)
 				PUTS("A Record\r\n");
 				HEXDUMP(p, dlen);
+#endif
 				dns_save_information_from_response(id, p, dlen, ttl);
 				break;
 
 			case DNS_RR_TYPE_AAAA:
+#if defined(DNS_VERBOSE)
 				PUTS("AAAA Record\r\n");
 				HEXDUMP(p, dlen);
+#endif
 				dns_save_information_from_response(id, p, dlen, ttl);
 				break;
 
 			case DNS_RR_TYPE_CNAME:
+#if defined(DNS_VERBOSE)
 				PUTS("CNAME\r\n");
+#endif
 				break;
 
 			default:
@@ -673,21 +748,23 @@ int ProcessIncomingDNSResponse(network_packet_info_t *np, const dns_header_t *dh
 	return 0;
 }
 // ----------------------------------------------------------------------------------------------------------------------
-int dns_test(void)
+int dns_hostname_resolution_test(const char *hn)
 {
 	int res;
 	ip_address_t ip;
-	//const char *hn = "jaeos.com";
-	const char *hn = "google.com";
-	//return send_dns_hostname_resolution_request(&(dns_servers[0].ip), DNS_RR_TYPE_A, hn, hn + strlen(hn));
-	//return send_dns_hostname_resolution_request(&(dns_servers[0].ip), DNS_RR_TYPE_AAAA, hn, hn + strlen(hn));
-	//return dns_query_host_address(&(dns_servers[0].ip), 0, hn, strlen(hn));
 	res = dns_retrieve_host_address(&ip, hn, strlen(hn), 1000);
 	if (0 == res)
 	{
 		print_any_ip_address(&ip, hn);
 	}
 	return res;
+}
+
+int dns_test(void)
+{
+	dns_hostname_resolution_test("google.com");
+	dns_hostname_resolution_test("jaeos.com");
+	return 0;
 }
 
 int dns_init(void)

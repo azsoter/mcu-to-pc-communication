@@ -44,6 +44,8 @@ extern "C" {
 //
 extern int record_dns_server(const ip_address_t *ip, uint32_t lifetime, const network_interface_t *net);
 
+extern int dns_retrieve_host_address(ip_address_t *host_ip, const char *hostname, size_t hostname_length, uint32_t query_timeout_ms);
+
 extern int dns_init(void);
 
 #endif
