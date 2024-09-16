@@ -239,11 +239,18 @@ int parse_ipv6_address(const char *str, const char *end, void *ip)
 }
 
 #if defined(NETWORK_IPV6_SUPPORTED) || defined(NETWORK_IPV4_SUPPORTED)
-int parse_ip_address(const char *str, const char *end, ip_address_t *ip)
+int parse_ip_address(const char *str, size_t length, ip_address_t *ip)
 {
 	ip_address_t ip_addr;
+	const char *end = str + length;
 	void *dst;
 	int res;
+
+	if ((0 == str) || (0 == ip) || (0 == length))
+	{
+		return -1;
+	}
+
 	memset(&ip_addr, 0, sizeof(ip_addr));
 
 #if defined(NETWORK_IPV4_SUPPORTED)
@@ -271,6 +278,16 @@ int parse_ip_address(const char *str, const char *end, ip_address_t *ip)
 #endif
 
 	return -1;
+}
+
+int parse_ip_address0(const char *str, ip_address_t *ip)
+{
+	if ((0 == str) || (0 == ip))
+	{
+		return -1;
+	}
+
+	return parse_ip_address(str, strlen(str), ip);
 }
 #endif
 

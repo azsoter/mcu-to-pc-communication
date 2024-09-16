@@ -42,8 +42,12 @@ extern int parse_ipv4_address(const char *dotted, const char *end, void *ip);
 extern int parse_ipv6_address(const char *str, const char *end, void *ip);
 
 #if defined(NETWORK_IPV6_SUPPORTED) || defined(NETWORK_IPV4_SUPPORTED)
-extern int parse_ip_address(const char *str, const char *end, ip_address_t *ip);
+extern int parse_ip_address(const char *str, size_t length, ip_address_t *ip);
+extern int parse_ip_address0(const char *str, ip_address_t *ip);
 #endif
+
+extern int string_to_ip(ip_address_t *ip, const char *str, size_t len);
+extern int string0_to_ip(ip_address_t *ip, const char *str);
 
 #undef IP_PARSER_TEST
 

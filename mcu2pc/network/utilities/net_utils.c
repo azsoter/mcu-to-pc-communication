@@ -30,6 +30,10 @@
 #include <network.h>
 #include <in.h>
 #include <socket.h>
+#include <net_utils.h>
+#if defined(NETWORK_DNS_SUPPORT)
+#include <dns.h>
+#endif
 #include <printing.h>
 
 // Create a server listening on the specified port.
@@ -125,4 +129,38 @@ int tcp_connect_to_server(const ip_address_t *ip, uint16_t our_port, uint16_t pe
 	}
 
 	return s;
+}
+
+int string_to_ip(ip_address_t *ip, const char *str, size_t len)
+{
+	int res;
+
+	if ((0 == ip) || (0 == str) || (0 == len))
+	{
+		return -1;
+	}
+
+	res = parse_ip_address(str, len, ip);
+
+	if (0 == res)
+	{
+		return 0;
+	}
+#if defined(NETWORK_DNS_SUPPORT)
+	res = dns_retrieve_host_address(ip, str, len, DEFAULT_DNS_QUERY_TIMEOUT);
+
+	return res;
+#else
+	return -1;
+#endif
+}
+
+int string0_to_ip(ip_address_t *ip, const char *str)
+{
+	if ((0 == ip) || (0 == str))
+	{
+		return -1;
+	}
+
+	return string_to_ip(ip, str, strlen(str));
 }

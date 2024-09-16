@@ -42,6 +42,12 @@
 
 #if defined(SYSLOG_SUPPORT)
 
+// Syslog support implemented on top of the light-weight ('raw') UDP.
+//
+// Syslog is a common and simple logging mechanism suitable for sending log messages to another machine the syslog collector.
+// It is also rather simple, so I though it was a good way to demonstrate how something light weight yet useful
+// can be done with UDP even without a fancier socket interface.
+//
 // Some relevant RFCs:
 //
 // https://datatracker.ietf.org/doc/html/rfc5424
@@ -56,11 +62,9 @@
 
 static const char *syslog_nilvalue = "-";
 
-#if 0
-ip_address_t syslog_collector_address = { dwords: { 0, 0, 0, 0x0100007f } };
-#else
-ip_address_t syslog_collector_address = { dwords: { 0, 0, 0, 0x6901A8C0 } };
-#endif
+
+ip_address_t syslog_collector_address;
+
 
 // Have some notion of app name if possible.
 const char *syslog_app_name(void)
@@ -234,6 +238,12 @@ int ProcessIncomingSyslogMessage(network_packet_info_t *np, const char *message,
 		PUTC(message[i]);
 	}
 	PUTC('\r'); PUTC('\n');
+	return 0;
+}
+
+int syslog_init(ip_address_t *collector_address)
+{
+	syslog_collector_address = *collector_address;
 	return 0;
 }
 #endif

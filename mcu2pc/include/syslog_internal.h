@@ -40,6 +40,8 @@ extern "C" {
 #include <network.h>
 
 extern int ProcessIncomingSyslogMessage(network_packet_info_t *np, const char *message, int length, uint8_t *output, int output_length);
+extern int syslog_init(ip_address_t *collector_address);
+
 #endif
 
 #ifdef __cplusplus
