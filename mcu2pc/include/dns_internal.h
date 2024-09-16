@@ -48,6 +48,15 @@ typedef struct dns_server_entry dns_server_entry_t;
 
 extern int retrieve_dns_server_by_index(int ix, dns_server_entry_t *entry);
 
+struct dns_hostname_query_record
+{
+	uint16_t id;	// The ID of the query packet.
+	char hostname[NETWORK_DNS_MAX_HOSTNAME_LENGTH + 1];
+	ip_address_t ip;
+	OS_SYS_Time	life_start;			// The start time when the entry was recorded.
+	uint32_t lifetime;				// Lifetime in seconds.
+};
+typedef struct dns_hostname_query_record dns_hostname_query_record_t;
 
 // https://datatracker.ietf.org/doc/html/rfc883
 //
