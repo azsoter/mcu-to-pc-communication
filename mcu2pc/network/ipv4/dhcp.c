@@ -150,6 +150,7 @@ static int dhcp_check_magic_cookie(dhcp_header_t *dhcph)
 int build_dhcp_discover_message(dhcp_header_t *dhcph, const ethernet_mac_address_t *my_mac_addr)
 {
 	int i;
+	uint8_t cnt;
 	uint8_t *p;
 	OS_SYS_Time t = OS_SYS_GET_TIME_TICKS();
 	memset(dhcph, 0, sizeof(dhcp_header_t));
@@ -182,13 +183,19 @@ int build_dhcp_discover_message(dhcp_header_t *dhcph, const ethernet_mac_address
 		*p++ = my_mac_address.bytes[i];
 	}
 #endif
-#if 1
+
+	cnt = 2;
+#if defined(NETWORK_DNS_SUPPORT)
+	cnt += 1;
+#endif
 	*p++ = DHCP_OPTION_PARAMETER_REQUEST_LIST;
-	*p++ = 2;
+	*p++ = cnt;
 	*p++ = DHCP_OPTION_SUBNET_MASK;
 	*p++ = DHCP_OPTION_ROUTER;
+#if defined(NETWORK_DNS_SUPPORT)
+	*p++ = DHCP_OPTION_DNS;
 #endif
-	//dhcph->options[311] = DHCP_OPTION_END;
+
 	*p++ = DHCP_OPTION_END;
 	return (p - (uint8_t *)dhcph);
 }
