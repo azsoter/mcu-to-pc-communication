@@ -43,10 +43,15 @@ struct dns_server_entry
 	const network_interface_t *net; // DNS server is only accessible through this interface.
 	OS_SYS_Time	life_start;			// The start time when the entry was recorded.
 	uint32_t lifetime;				// Lifetime in seconds.
+	uint32_t owner;					// Which interface added the name serves (and therefore owns it). A bitmap.
 };
 typedef struct dns_server_entry dns_server_entry_t;
 
 extern int retrieve_dns_server_by_index(int ix, dns_server_entry_t *entry);
+extern void dns_remove_dependents(const network_interface_t *net, int is_ipv6);
+
+#define DNS_SERVER_OWNER_STATIC		0x80000000	// DNS server entry is 'static' it wasn't dynamically configured though any interface.
+
 
 struct dns_hostname_query_record
 {

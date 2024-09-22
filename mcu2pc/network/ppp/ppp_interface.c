@@ -4,7 +4,7 @@
 *  Created on: Oct 18, 2023
 *      Author: Andras Zsoter andras.zsoter@aequorix.com
 *
-*      Copyright (c) Andras Zsoter 2023.
+*      Copyright (c) Andras Zsoter 2023-2024.
 *
 * Permission is hereby granted, free of charge, to any person obtaining a copy
 * of this software and associated documentation files (the "Software"), to deal
@@ -68,14 +68,24 @@
 		net->net_my_ip_addr = 0;
 		net->net_gateway = 0;
 		net->net_netmask = 0;
-#endif
+
+#if defined(NETWORK_DNS_SUPPORT)
+				dns_remove_dependents(net, 0);
+#endif // NETWORK_DNS_SUPPORT
+#endif // NETWORK_IPV4_SUPPORTED
+
 #if defined(NETWORK_IPV6_SUPPORTED)
 		memset(net->net_my_link_local_ip6_address.bytes, 0, sizeof(ip6_address_t));
 		memset(&(net->net_ipv6_gateway), 0, sizeof(ipv6_router_information_t));
 		net->net_is_ipv6_ready = 0;
 		net->net_ipv6_link_local_address_ready = 0;
 		net->net_is_ipv6_initialized = 0;
-#endif
+
+#if defined(NETWORK_DNS_SUPPORT)
+				dns_remove_dependents(net, 1);
+#endif // NETWORK_DNS_SUPPORT
+#endif // NETWORK_IPV6_SUPPORTED
+
 		net->net_is_link_up = 0;
 		net->net_is_ready = 0;
 		net->net_is_configured = 0;

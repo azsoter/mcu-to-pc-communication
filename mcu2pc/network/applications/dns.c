@@ -83,13 +83,41 @@ void unlock_host_list(void)
 	OS_SYS_POSTSEMAPHORE(dns_host_database_lock);
 }
 
+// Mask in the bitmap representing the owners of a name server.
+// It is somewhat artificial. The bit position is determined by multiplying the index of the network interface that 'owns'
+// the DNS entry by two (so each interface has space for two bits) even bits represent the IPv4 connection of the interface and odd ones (+1)
+// the IPv6 on the same network interface.
+//
+// Index -1 represents a static entry not dependent on any particular interface.
+//
+uint32_t dns_server_owner_mask(int netinterface_index, int is_ipv6)
+{
+	int bit_ix;
+	if (0 > netinterface_index)
+	{
+		return DNS_SERVER_OWNER_STATIC;
+	}
+
+	// We are using a 32-bit bitmap and each interfaces requires two bits, so we can at most accommodate 15 interfaces (indexed 0..14).
+	// The assumption is that a small embedded system has only a couple of network interfaces, so we should never overrun this limit.
+	// If a system has more than 15 network interfaces something needs to change.
+	if (14 < netinterface_index)
+	{
+		OS_SYS_ASSERT(14 >= netinterface_index); // Just assert() if supported.
+		return 0;
+	}
+
+	bit_ix = 2 * netinterface_index;
+	return is_ipv6 ? (1 << (bit_ix + 1)) : (1 << bit_ix);
+}
+
 // Add a DNS server to the list of DNS servers.
 // Servers are specified by their IP address.
 // A network interface is provides since some addresses (e.g. IPv6 Link-local) are only accessible over a certain interface,
 // so there is no point trying to send queries over some other interface.
 // Lifetime is in seconds. 0 Means already expired. All ones (0xFFFFFFFF) means never expire.
 //
-int record_dns_server_unlocked(const ip_address_t *ip, uint32_t lifetime, const network_interface_t *net)
+int record_dns_server_unlocked(const ip_address_t *ip, uint32_t lifetime, const network_interface_t *net, uint32_t owner_mask)
 {
 	int i;
 	int empty_slot = -1;
@@ -111,6 +139,7 @@ int record_dns_server_unlocked(const ip_address_t *ip, uint32_t lifetime, const 
 			dns_servers[i].net = net; // Update which network is usable to reach this name server.
 			dns_servers[i].lifetime = lifetime;
 			dns_servers[i].life_start = now;
+			dns_servers[i].owner |= owner_mask;
 			return 0;
 		}
 		else
@@ -152,7 +181,8 @@ int record_dns_server_unlocked(const ip_address_t *ip, uint32_t lifetime, const 
 	dns_servers[empty_slot].ip = *ip;
 	dns_servers[empty_slot].net = net;
 	dns_servers[empty_slot].lifetime = lifetime;
-	dns_servers[i].life_start = now;
+	dns_servers[empty_slot].life_start = now;
+	dns_servers[empty_slot].owner = owner_mask;
 	return 0;
 }
 
@@ -161,14 +191,68 @@ int record_dns_server_unlocked(const ip_address_t *ip, uint32_t lifetime, const 
 int record_dns_server(const ip_address_t *ip, uint32_t lifetime, const network_interface_t *net)
 {
 	int res;
+	uint32_t owner_mask;
+	int is_ipv6;
+	int is_ll = 0;
+
+	if (0 == ip)
+	{
+		return -1;
+	}
+
+#if defined(DNS_VERBOSE)
+	PRINTF("%s()\r\n", __FUNCTION__);
+	print_any_ip_address(ip, "Name Server");
+#endif
+
+	is_ipv6 = is_ip_address_ipv6(ip);
+	owner_mask = dns_server_owner_mask(NetInterface_IndexOf(net), is_ipv6);
+
+	if (is_ipv6)
+	{
+		is_ll = is_ip_address_ipv6_link_local(ip);
+	}
+
+#if defined(DNS_VERBOSE)
+	PRINTF("%s() is_ipv6 = %d is_ll=%d mask = 0x%08x\r\n", __FUNCTION__, is_ipv6, is_ll, owner_mask);
+#endif
 
 	lock_dns_list();
-		res = record_dns_server_unlocked(ip, lifetime, net);
+		res = record_dns_server_unlocked(ip, lifetime, is_ll ? net : 0, owner_mask);
 	unlock_dns_list();
 
 	return res;
 }
 
+// Remove DNS servers from the server list that were provided by an interface that is going down.
+// The idea is that such servers may no longer be reachable and other interface should supply their own servers.
+void dns_remove_dependents(const network_interface_t *net, int is_ipv6)
+{
+	int i;
+	uint32_t owner_mask;
+
+	owner_mask = dns_server_owner_mask(NetInterface_IndexOf(net), is_ipv6);
+
+#if defined(DNS_VERBOSE)
+	PRINTF("%s() mask = 0x%08x\r\n", __FUNCTION__ , owner_mask);
+#endif
+
+	for (i = 0; i < (NETWORK_MAX_DNS_SERVERS); i++)
+	{
+		lock_dns_list();
+#if defined(DNS_VERBOSE)
+			PRINTF("%s() owners = 0x%08x\r\n", __FUNCTION__, dns_servers[i].owner);
+#endif
+
+			dns_servers[i].owner &= ~owner_mask;
+
+			if ((net == dns_servers[i].net) || (0 == dns_servers[i].owner))
+			{
+				memset(&(dns_servers[i]), 0, sizeof(dns_server_entry_t));
+			}
+		unlock_dns_list();
+	}
+}
 // Retrieve a DNS server by index (so we can enumerate them), only retrieve valid DNS servers
 // with a non-zero IP address.
 //
@@ -285,7 +369,6 @@ int build_dns_hostname_resolution_request(buffer_header_t *mb, uint16_t id, uint
 		return -1;
 	}
 
-	// if (0 > dns_appendchar(mb, (uint8_t)((DNS_RR_TYPE_A) >> 8)))
 	if (0 > dns_appendchar(mb, (uint8_t)(query_type >> 8)))
 	{
 		return -1;
@@ -583,19 +666,21 @@ void dns_save_information_from_response(uint16_t id, const uint8_t *p, uint16_t 
 		{
 			if (id == dns_outstanding_hostname_queries[i].id)
 			{
-				if (4 == byte_count)
+				if (4 == byte_count) // An IPv4 address.
 				{
 					ip4addr = IP4_ADDRESS(p[0], p[1], p[2], p[3]);
 					SET_IPv4_Addr(dns_outstanding_hostname_queries[i].ip, ip4addr);
 				}
-				else if (sizeof(ip_address_t) == byte_count)
+				else if (sizeof(ip_address_t) == byte_count) // This really only works for an IPv6 address, but we have already filtered out IPv4.
 				{
 					memcpy(&(dns_outstanding_hostname_queries[i].ip), p, sizeof(ip_address_t));
 				}
 				else
 				{
+					// Does not look like either an IPv4 or IPv6 address, just set the result to all zeroes.
 					memset(&(dns_outstanding_hostname_queries[i].ip), 0, sizeof(ip_address_t));
 				}
+
 				dns_outstanding_hostname_queries[i].lifetime = ttl;
 				dns_outstanding_hostname_queries[i].life_start = OS_SYS_GET_TIME_TICKS();
 				OS_SYS_POSTSEMAPHORE(dns_query_event[i]);

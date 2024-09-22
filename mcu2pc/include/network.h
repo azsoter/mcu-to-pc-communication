@@ -302,6 +302,7 @@ struct network_packet_info
 typedef struct network_packet_info network_packet_info_t;
 
 extern int is_ip_address_ipv6(const ip_address_t *ipaddr);
+extern int is_ip_address_ipv6_link_local(const ip_address_t *ipaddr);
 extern char *format_ip_address(const ip_address_t *ipaddr, char *buffer);
 
 #if defined(NETWORK_IPV6_SUPPORTED)

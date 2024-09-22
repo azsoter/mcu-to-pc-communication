@@ -4,7 +4,7 @@
 *  Created on: Oct 14, 2023
 *      Author: Andras Zsoter andras.zsoter@aequorix.com
 *
-*      Copyright (c) Andras Zsoter 2023.
+*      Copyright (c) Andras Zsoter 2023-2024.
 *
 * Permission is hereby granted, free of charge, to any person obtaining a copy
 * of this software and associated documentation files (the "Software"), to deal
@@ -37,6 +37,11 @@
 #include <serial.h>
 #include <printing.h>
 #include <debug_reg.h>
+
+#if defined(NETWORK_DNS_SUPPORT)
+#include <dns_internal.h>
+#include <dns.h>
+#endif
 
 // #define INTERNAL_PACKET_TEST 1
 #define PPP_VERBOSE_INPUT 0
@@ -74,7 +79,13 @@ void ppp_reset_state(ppp_state_t *ppp)
 	ppp->peer_ipv4 = 0;
 	ppp->ipcp_timeout_start = 0;
 	ppp->ipcp_retry_count = 0;
-#endif
+
+#if defined(NETWORK_DNS_SUPPORT)
+	ppp->primary_dns = 0;
+	ppp->secondary_dns = 0;
+#endif // NETWORK_DNS_SUPPORT
+
+#endif // NETWORK_IPV4_SUPPORTED
 
 #if defined(NETWORK_IPV6_SUPPORTED)
 	memset(ppp->peer_interface_id,0,sizeof(ppp->peer_interface_id));
@@ -729,6 +740,10 @@ void ppp_handle_transition_event(ppp_state_t *ppp, uint8_t transition)
 			"DOWN", "UP", "OPENED", "AUTHENTICATE", "CLOSING", "FAIL"
 	};
 	const char *tname;
+#if defined(NETWORK_DNS_SUPPORT)
+	ip_address_t ip_addr;
+#endif
+
 	switch(transition)
 	{
 		case PPP_EVENT_IPCP_UP:
@@ -808,13 +823,28 @@ void ppp_handle_transition_event(ppp_state_t *ppp, uint8_t transition)
 			// ppp->net->net_is_link_up = 1;
 			ppp->net->net_is_ready = 1;
 			ppp->net->net_is_configured = 1;
+
+#if defined(NETWORK_DNS_SUPPORT)
+			if ((0 != ppp->primary_dns) && (DUMMY_IP4_ADDRESS != ppp->primary_dns))
+			{
+				SET_IPv4_Addr(ip_addr, ppp->primary_dns);
+				record_dns_server(&ip_addr, -1, ppp->net);
+			}
+
+			if ((0 != ppp->secondary_dns) && (DUMMY_IP4_ADDRESS != ppp->secondary_dns) && (ppp->primary_dns != ppp->secondary_dns))
+			{
+				SET_IPv4_Addr(ip_addr, ppp->secondary_dns);
+				record_dns_server(&ip_addr, -1, ppp->net);
+			}
+#endif // NETWORK_DNS_SUPPORT
+
 #if defined(NETWORK_VERBOSE_PPP)
 			if (0 != (network_verbose & NETWORK_VERBOSE_PPP))
 			{
 				PRINTF("IPCP is up (0x%08x)\r\n", ppp->net->net_my_ip_addr);
 			}
 #endif
-#endif
+#endif // NETWORK_IPV4_SUPPORTED
 			break;
 
 		case PPP_EVENT_IPCP_DOWN:
@@ -825,13 +855,22 @@ void ppp_handle_transition_event(ppp_state_t *ppp, uint8_t transition)
 			// ppp->net->net_is_link_up = 0;
 			ppp->net->net_is_ready = 0;
 			ppp->net->net_is_configured = 0;
+
+#if defined(NETWORK_DNS_SUPPORT)
+			if ( ((0 != ppp->primary_dns) && (DUMMY_IP4_ADDRESS != ppp->primary_dns)) ||
+			     ((0 != ppp->secondary_dns) && (DUMMY_IP4_ADDRESS != ppp->secondary_dns)) )
+			{
+				dns_remove_dependents(ppp->net, 0);
+			}
+#endif // NETWORK_DNS_SUPPORT
+
 #if defined(NETWORK_VERBOSE_PPP)
 			if (0 != (network_verbose & NETWORK_VERBOSE_PPP))
 			{
 				PUTS("IPCP is down.\r\n");
 			}
 #endif
-#endif
+#endif // NETWORK_IPV4_SUPPORTED
 			break;
 
 		case PPP_EVENT_IPV6CP_UP:
@@ -923,6 +962,7 @@ int ppp_init(ppp_state_t *ppp, void *dev, network_interface_t *net)
 	network_verbose |= NETWORK_VERBOSE_PPP_ERROR;
 	//network_verbose |= /* NETWORK_VERBOSE_PPP | */ NETWORK_VERBOSE_PPP_LCP;
 	network_verbose |= NETWORK_VERBOSE_PPP_AUTH;
+	// network_verbose |= NETWORK_VERBOSE_PPP_IPV4;
 	ppp_init_state(ppp);
 	PPPInterfaceInit(net);
 	ppp->dev = dev;

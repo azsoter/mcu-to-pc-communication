@@ -4,7 +4,7 @@
 *  Created on: Oct 17, 2023
 *      Author: Andras Zsoter andras.zsoter@aequorix.com
 *
-*      Copyright (c) Andras Zsoter 2023.
+*      Copyright (c) Andras Zsoter 2023-2024.
 *
 * Permission is hereby granted, free of charge, to any person obtaining a copy
 * of this software and associated documentation files (the "Software"), to deal
@@ -42,6 +42,7 @@
 
 static void ipcp_send_configure_request(ppp_state_t *ppp)
 {
+	uint16_t length;
 #if defined(NETWORK_VERBOSE_PPP_IPV4)
 	if (0 != (network_verbose & NETWORK_VERBOSE_PPP_IPV4))
 	{
@@ -62,15 +63,96 @@ static void ipcp_send_configure_request(ppp_state_t *ppp)
 		}
 	}
 
+	length = 6 + 4;
+
+#if defined(NETWORK_DNS_SUPPORT)
+	if (DUMMY_IP4_ADDRESS != ppp->primary_dns)
+	{
+		length += 6;
+	}
+
+	if (DUMMY_IP4_ADDRESS != ppp->secondary_dns)
+	{
+		length += 6;
+	}
+#endif
+
 	ppp_output_frame_start(ppp, PPP_PROTOCOL_IPCP);
-	ppp_output_ncp_packet_header(ppp, PPP_CODE_CONFIG_REQ, ppp->ipcp_id, 6 + 4);
+	ppp_output_ncp_packet_header(ppp, PPP_CODE_CONFIG_REQ, ppp->ipcp_id, length);
 	ppp_output_byte(ppp, PPP_IPCP_OPTION_IP_ADDRESS);
 	ppp_output_byte(ppp, 6);
 	ppp_output_dword(ppp, ppp->our_ipv4);
+
+#if defined(NETWORK_DNS_SUPPORT)
+	if (DUMMY_IP4_ADDRESS != ppp->primary_dns)
+	{
+		ppp_output_byte(ppp, PPP_IPCP_OPTION_PRIMARY_DNS);
+		ppp_output_byte(ppp, 6);
+		ppp_output_dword(ppp, ppp->primary_dns);
+	}
+
+	if (DUMMY_IP4_ADDRESS != ppp->secondary_dns)
+	{
+		ppp_output_byte(ppp, PPP_IPCP_OPTION_SECONDARY_DNS);
+		ppp_output_byte(ppp, 6);
+		ppp_output_dword(ppp, ppp->secondary_dns);
+	}
+#endif // NETWORK_DNS_SUPPORT
+
 	ppp_output_frame_end(ppp);
 
 	ppp->ipcp_timeout_start = OS_SYS_GET_TIME_TICKS();
 	ppp->ipcp_state = PPP_IPCP_STATE_REQ_SENT;
+}
+
+static void ipcp_process_reject_options(ppp_state_t *ppp, uint8_t *options, uint16_t options_length, uint8_t identifier)
+{
+	uint8_t *p = options;
+	uint8_t option_type;
+	uint8_t option_length;
+
+	while(p < (options + options_length))
+	{
+		option_type = p[0];
+		option_length = p[1];
+#if defined(NETWORK_VERBOSE_PPP_IPV4)
+		if (0 != (network_verbose & NETWORK_VERBOSE_PPP_IPV4))
+		{
+			PRINTF("IPCP REJECT OPTION type=%d length = %d : ", option_type, option_length);
+		}
+#endif
+		switch(option_type)
+		{
+#if defined(NETWORK_DNS_SUPPORT)
+		case PPP_IPCP_OPTION_PRIMARY_DNS:
+#if defined(NETWORK_VERBOSE_PPP_IPV4)
+			// Peer wants us to supply primary DNS server address.
+			// Don't ACK/NAK, just let it be rejected.
+			if (0 != (network_verbose & NETWORK_VERBOSE_PPP_IPV4))
+			{
+				PRINTF("IPCP Rejected OPTION PRIMARY DNS %u.%u.%u.%u\r\n", p[2], p[3], p[4], p[5]);
+			}
+#endif
+			ppp->primary_dns = DUMMY_IP4_ADDRESS;
+			break;
+
+		case PPP_IPCP_OPTION_SECONDARY_DNS:
+#if defined(NETWORK_VERBOSE_PPP_IPV4)
+			// Peer wants us to supply secondary DNS server address.
+			// Don't ACK/NAK, just let it be rejected.
+			if (0 != (network_verbose & NETWORK_VERBOSE_PPP_IPV4))
+			{
+				PRINTF("IPCP Rejected OPTION SECONDARY DNS %u.%u.%u.%u\r\n", p[2], p[3], p[4], p[5]);
+			}
+#endif
+			ppp->secondary_dns = DUMMY_IP4_ADDRESS;
+			break;
+#endif // NETWORK_DNS_SUPPORT
+		default:
+			break;
+		}
+		p += option_length;
+	}
 }
 
 static void ipcp_process_config_options(ppp_state_t *ppp, uint8_t *options, uint16_t options_length, uint8_t identifier)
@@ -156,6 +238,29 @@ static void ipcp_process_config_options(ppp_state_t *ppp, uint8_t *options, uint
 					acks++;
 				}
 				break;
+
+			case PPP_IPCP_OPTION_PRIMARY_DNS:
+#if defined(NETWORK_VERBOSE_PPP_IPV4)
+				// Peer wants us to supply primary DNS server address.
+				// Don't ACK/NAK, just let it be rejected.
+				if (0 != (network_verbose & NETWORK_VERBOSE_PPP_IPV4))
+				{
+					PRINTF("IPCP OPTION PRIMARY DNS %u.%u.%u.%u\r\n", p[2], p[3], p[4], p[5]);
+				}
+#endif
+				break;
+
+			case PPP_IPCP_OPTION_SECONDARY_DNS:
+#if defined(NETWORK_VERBOSE_PPP_IPV4)
+				// Peer wants us to supply secondary DNS server address.
+				// Don't ACK/NAK, just let it be rejected.
+				if (0 != (network_verbose & NETWORK_VERBOSE_PPP_IPV4))
+				{
+					PRINTF("IPCP OPTION SECONDARY DNS %u.%u.%u.%u\r\n", p[2], p[3], p[4], p[5]);
+				}
+#endif
+				break;
+
 			default:
 				break;
 		}
@@ -187,6 +292,7 @@ static void ipcp_process_config_ACK_NAK_options(ppp_state_t *ppp, uint8_t code, 
 	uint8_t option_type;
 	uint8_t option_length;
 	uint32_t ip_address;
+	int needs_reconfigure = 0;
 
 	while(p < (options + options_length))
 	{
@@ -229,7 +335,7 @@ static void ipcp_process_config_ACK_NAK_options(ppp_state_t *ppp, uint8_t code, 
 				ppp->our_ipv4 = ip_address;
 				if ((0 == ip_address) || (PPP_CODE_CONFIG_ACK != code))
 				{
-					ipcp_send_configure_request(ppp);
+					needs_reconfigure = 1;
 				} else // if (PPP_CODE_CONFIG_ACK == code)
 				{
 					ppp_handle_transition_event(ppp, PPP_EVENT_IPCP_UP);
@@ -237,10 +343,45 @@ static void ipcp_process_config_ACK_NAK_options(ppp_state_t *ppp, uint8_t code, 
 				}
 				break;
 
+#if defined(NETWORK_DNS_SUPPORT)
+			case PPP_IPCP_OPTION_PRIMARY_DNS:
+#if defined(NETWORK_VERBOSE_PPP_IPV4)
+				if (0 != (network_verbose & NETWORK_VERBOSE_PPP_IPV4))
+				{
+					PRINTF("IPCP OPTION PRIMARY DNS %u.%u.%u.%u\r\n", p[2], p[3], p[4], p[5]);
+				}
+#endif
+				if (PPP_CODE_CONFIG_NAK == code)
+				{
+					ppp->primary_dns = IP4_ADDRESS(p[2], p[3], p[4], p[5]);
+					needs_reconfigure = 1;
+				}
+				break;
+
+			case PPP_IPCP_OPTION_SECONDARY_DNS:
+#if defined(NETWORK_VERBOSE_PPP_IPV4)
+				if (0 != (network_verbose & NETWORK_VERBOSE_PPP_IPV4))
+				{
+					PRINTF("IPCP OPTION SECONDARY DNS %u.%u.%u.%u\r\n", p[2], p[3], p[4], p[5]);
+				}
+#endif
+				if (PPP_CODE_CONFIG_NAK == code)
+				{
+					ppp->secondary_dns = IP4_ADDRESS(p[2], p[3], p[4], p[5]);
+					needs_reconfigure = 1;
+				}
+				break;
+#endif // NETWORK_DNS_SUPPORT
+
 			default:
 				break;
 		}
 		p += option_length;
+	}
+
+	if (needs_reconfigure)
+	{
+		ipcp_send_configure_request(ppp);
 	}
 }
 
@@ -302,6 +443,7 @@ void ppp_process_ipcp_packet(ppp_state_t *ppp, uint8_t *packet)
 				PUTS("IPCP Config Reject.\r\n");
 			}
 #endif
+			ipcp_process_reject_options(ppp, packet + 4, length - 4, identifier);
 			break;
 
 		case PPP_CODE_TERMINATE_REQ:

@@ -224,10 +224,24 @@ int is_ip_address_ipv6(const ip_address_t *ipaddr)
 #endif
 	return 1; // All the rest is IPv6.
 }
+
+int is_ip_address_ipv6_link_local(const ip_address_t *ipaddr)
+{
+	if ((0xfe == ipaddr->bytes[0]) && (0x80 == (0xc0 & ipaddr->bytes[1])))
+	{
+		return 1;
+	}
+	return 0;
+}
 #else
 int is_ip_address_ipv6(const ip_address_t *ipaddr)
 {
 	return 0; // If IPv6 is not supported then we don't actually have IPv6 addresses.
+}
+
+int is_ip_address_ipv6_limk_local(const ip_address_t *ipaddr)
+{
+	return 0;
 }
 #endif
 // --------------------------------------------------------------------------------------------------

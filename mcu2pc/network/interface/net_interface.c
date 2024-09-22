@@ -32,6 +32,23 @@
 #include <ppp.h>
 #include <printing.h>
 
+// The index of the network interface's slot inside the NetworkInterfaces[] array.
+// In some cases it is easier to keep tract of a collection of interfaces as numbers rather than a series of pointers.
+int NetInterface_IndexOf(const network_interface_t *net)
+{
+	int i;
+
+	for (i = 0; 0 != NetworkInterfaces[i]; i++)
+	{
+		if (net == NetworkInterfaces[i])
+		{
+			return i;
+		}
+	}
+
+	return -1;
+}
+
 #if defined(NETWORK_IPV4_SUPPORTED)
 int NetInterface_IsIpv4Up(network_interface_t *net)
 {
