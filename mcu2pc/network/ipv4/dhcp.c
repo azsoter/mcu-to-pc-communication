@@ -40,6 +40,7 @@
 #include <os_sys.h>
 
 #if defined(NETWORK_DNS_SUPPORT)
+#include <dns_internal.h>
 #include <dns.h>
 #endif
 
@@ -50,7 +51,7 @@ OS_SYS_Time dhcp_last_state_transition_time = 0;
 dhcp_info_t DHCP_Info;
 
 // ------------------------------------------------------
-#if defined(NETWORK_VERBOSE)
+#if defined(NETWORK_VERBOSE_DHCP)
 void print_dhcp(dhcp_header_t *dhcp)
 {
 	uint8_t *p = dhcp->options;
@@ -120,10 +121,22 @@ void print_dhcp_state(void)
 
 void print_dhcp_info(dhcp_info_t *info)
 {
+#if defined(NETWORK_DNS_SUPPORT)
+	int i;
+#endif
 	print_ip4_address(info->my_ipaddress, "My");
 	print_ip4_address(info->netmask, "Net mask");
 	print_ip4_address(info->server_ipaddress, "Server");
 	print_ip4_address(info->router_ipaddress, "Router");
+#if defined(NETWORK_DNS_SUPPORT)
+	for (i = 0; i < DHCP_DNS_SLOTS; i++)
+	{
+		if (0 != info->dns_address[i])
+		{
+			print_ip4_address(info->dns_address[i], "DNS");
+		}
+	}
+#endif
 	PRINTF("Lease time = %ds\r\n", info->lease_time);
 }
 // ------------------------------------------------------
@@ -335,7 +348,7 @@ int dhcp_send_discover(network_interface_t *net)
 	dhcp_header_t *dhcph = (dhcp_header_t *)(dhcp_msg_buffer + net->net_hw_header_size + net->net_ip4_header_size + net->net_udp_header_size);
 	build_dhcp_discover_message(dhcph, &(net->net_my_hw_addr));
 	len += dhcp_add_broadcast_network_headers(net, dhcp_msg_buffer);
-#if defined(NETWORK_VERBOSE)
+#if defined(NETWORK_VERBOSE_DHCP)
 	if (0 != (network_verbose & NETWORK_VERBOSE_DHCP))
 	{
 		PUTS("\r\ndhcp send discover:\r\n");
@@ -354,7 +367,7 @@ int dhcp_send_request(network_interface_t *net, dhcp_info_t *info, uint32_t xid)
 	dhcp_header_t *dhcph = (dhcp_header_t *)(dhcp_msg_buffer + net->net_hw_header_size + net->net_ip4_header_size + net->net_udp_header_size);
 	build_dhcp_request_message(dhcph, info, xid, &(net->net_my_hw_addr));
 	len += dhcp_add_broadcast_network_headers(net, dhcp_msg_buffer);
-#if defined(NETWORK_VERBOSE)
+#if defined(NETWORK_VERBOSE_DHCP)
 	if (0 != (network_verbose & NETWORK_VERBOSE_DHCP))
 	{
 		PUTS("\r\ndhcp send request:\r\n");
@@ -394,7 +407,7 @@ int dhcp_send_decline(network_interface_t *net, dhcp_info_t *info, uint32_t xid)
 
 	len += add_all_headers_for_udp(dhcp_msg_buffer, &npi, sizeof(dhcp_header_t));
 
-#if defined(NETWORK_VERBOSE)
+#if defined(NETWORK_VERBOSE_DHCP)
 	if (0 != (network_verbose & NETWORK_VERBOSE_DHCP))
 	{
 		PUTS("\r\ndhcp send decline:\r\n");
@@ -420,8 +433,6 @@ void dhcp_parse_options(const uint8_t *options, int length, dhcp_info_t *info, u
 	memset(info, 0, sizeof(dhcp_info_t));
 	*message_type = 0;
 #if defined(NETWORK_DNS_SUPPORT)
-	uint32_t dns_ip4;
-	ip_address_t dns_ip;
 	int j;
 #endif
 
@@ -455,13 +466,9 @@ void dhcp_parse_options(const uint8_t *options, int length, dhcp_info_t *info, u
 			case DHCP_OPTION_DNS:
 				if (4 <= options[i + 1])
 				{
-
-					for (j = i + 2; j < (i + options[i + 1] + 1); j += 4)
+					for (j = i + 2; (j < (i + options[i + 1] + 1)) && ((DHCP_DNS_SLOTS) >= ((j - (i + 2)) / 4)); j += 4)
 					{
-						dns_ip4 = IP4_ADDRESS(options[j], options[j + 1], options[j + 2], options[j + 3]);
-						// print_ip4_address(dns_ip4, "DNS");
-						SET_IPv4_Addr(dns_ip, dns_ip4);
-						record_dns_server(&dns_ip, 0xFFFFFFFF, 0);
+						info->dns_address[(j - (i + 2)) / 4] = IP4_ADDRESS(options[j], options[j + 1], options[j + 2], options[j + 3]);
 					}
 				}
 				i += options[i + 1] + 1;
@@ -499,11 +506,11 @@ void dhcp_parse_options(const uint8_t *options, int length, dhcp_info_t *info, u
 int process_dhcp_packet(network_packet_info_t *np, dhcp_header_t *dhcph, int length, uint8_t *output, int output_length)
 {
 	uint8_t message_type;
-	dhcp_info_t info;
+	dhcp_info_t info = { 0 };
 	int options_length;
 	int i;
 
-#if defined(NETWORK_VERBOSE)
+#if defined(NETWORK_VERBOSE_DHCP)
 	if (0 != (network_verbose & NETWORK_VERBOSE_DHCP))
 	{
 		PUTS("Incoming DHCP\r\n");
@@ -513,7 +520,7 @@ int process_dhcp_packet(network_packet_info_t *np, dhcp_header_t *dhcph, int len
 
 	if (ntohl(dhcph->xid) != dhcp_xid)
 	{
-#if defined(NETWORK_VERBOSE)
+#if defined(NETWORK_VERBOSE_DHCP)
 		if (0 != (network_verbose & NETWORK_VERBOSE_DHCP))
 		{
 			PUTS("DHCP XID did not match, it is not our negotiation.\r\n");
@@ -524,7 +531,7 @@ int process_dhcp_packet(network_packet_info_t *np, dhcp_header_t *dhcph, int len
 
 	if (DHCP_OP_RESPONSE != dhcph->op)
 	{
-#if defined(NETWORK_VERBOSE)
+#if defined(NETWORK_VERBOSE_DHCP)
 		if (0 != (network_verbose & NETWORK_VERBOSE_DHCP))
 		{
 			PUTS("Not a DHCP response, ignore it.\r\n");
@@ -535,7 +542,7 @@ int process_dhcp_packet(network_packet_info_t *np, dhcp_header_t *dhcph, int len
 
 	if (!dhcp_check_magic_cookie(dhcph))
 	{
-#if defined(NETWORK_VERBOSE)
+#if defined(NETWORK_VERBOSE_DHCP)
 		if (0 != (network_verbose & NETWORK_VERBOSE_DHCP))
 		{
 			PUTS("Magic cookie did not match, ignore it.\r\n");
@@ -548,7 +555,7 @@ int process_dhcp_packet(network_packet_info_t *np, dhcp_header_t *dhcph, int len
 	{
 		if (np->net->net_my_hw_addr.bytes[i] != dhcph->chaddr[i])
 		{
-#if defined(NETWORK_VERBOSE)
+#if defined(NETWORK_VERBOSE_DHCP)
 			if (0 != (network_verbose & NETWORK_VERBOSE_DHCP))
 			{
 				PUTS("Hardware address didn't match, it is not for us.\r\n");
@@ -566,7 +573,7 @@ int process_dhcp_packet(network_packet_info_t *np, dhcp_header_t *dhcph, int len
 
 	dhcp_parse_options(dhcph->options, options_length, &info, &message_type);
 
-#if defined(NETWORK_VERBOSE)
+#if defined(NETWORK_VERBOSE_DHCP)
 	if (0 != (network_verbose & NETWORK_VERBOSE_DHCP))
 	{
 		PRINTF("Message Type: %d\r\n", message_type);
@@ -583,7 +590,7 @@ int process_dhcp_packet(network_packet_info_t *np, dhcp_header_t *dhcph, int len
 			//{
 			//	info.server_ipaddress = htonl(dhcph->siaddr);
 			//}
-#if defined(NETWORK_VERBOSE)
+#if defined(NETWORK_VERBOSE_DHCP)
 			if (0 != (network_verbose & NETWORK_VERBOSE_DHCP))
 			{
 				PUTS("DHCP Offer\r\n");
@@ -604,7 +611,7 @@ int process_dhcp_packet(network_packet_info_t *np, dhcp_header_t *dhcph, int len
 			//{
 			//	info.server_ipaddress = htonl(dhcph->siaddr);
 			//}
-#if defined(NETWORK_VERBOSE)
+#if defined(NETWORK_VERBOSE_DHCP)
 			if (0 != (network_verbose & NETWORK_VERBOSE_DHCP))
 			{
 				PUTS("DHCP ACK\r\n");
@@ -616,7 +623,7 @@ int process_dhcp_packet(network_packet_info_t *np, dhcp_header_t *dhcph, int len
 			return 0;
 
 		case DHCP_OPTION_DHCPNAK:
-#if defined(NETWORK_VERBOSE)
+#if defined(NETWORK_VERBOSE_DHCP)
 			if (0 != (network_verbose & NETWORK_VERBOSE_DHCP))
 			{
 				PUTS("DHCP NAK\r\n");
@@ -714,6 +721,13 @@ void dhcp_negotiation(network_interface_t *net)
 	OS_SYS_Time giveup_time = t + timeout;
 	uint32_t delta_ms;
 	uint32_t retry_time_ms;
+#if defined(NETWORK_DNS_SUPPORT)
+	ip_address_t dns_ip;
+	int i;
+	dns_remove_dependents(net, 0);
+#endif
+
+	// network_verbose |= NETWORK_VERBOSE_DHCP;
 
 	net->net_is_ready = 0;
 	net->net_is_configured = 0;
@@ -724,7 +738,7 @@ void dhcp_negotiation(network_interface_t *net)
 	dhcp_state = DHCP_STATE_INIT_REBOOT;
 	PUTS("Trying to get IP Address from a DHCP server.....\r\n");
 
-#if defined(NETWORK_VERBOSE)
+#if defined(NETWORK_VERBOSE_DHCP)
 	if (0 != (network_verbose & NETWORK_VERBOSE_DHCP))
 	{
 		print_dhcp_state();
@@ -739,7 +753,7 @@ void dhcp_negotiation(network_interface_t *net)
 
 		//dhcp_send_discover();
 		OS_SYS_MS_SLEEP(10);
-#if defined(NETWORK_VERBOSE)
+#if defined(NETWORK_VERBOSE_DHCP)
 		if (0 != (network_verbose & NETWORK_VERBOSE_DHCP))
 		{
 			print_dhcp_state();
@@ -753,6 +767,11 @@ void dhcp_negotiation(network_interface_t *net)
 			net->net_my_ip_addr = DHCP_Info.my_ipaddress;
 			net->net_is_configured = 1;
 			net->net_is_ready = 1;
+			for (i = 0; i < (DHCP_DNS_SLOTS); i++)
+			{
+				SET_IPv4_Addr(dns_ip, DHCP_Info.dns_address[i]);
+				record_dns_server(&dns_ip, 0xFFFFFFFF, net);
+			}
 			break;
 		}
 
@@ -777,7 +796,7 @@ void dhcp_negotiation(network_interface_t *net)
 		case DHCP_STATE_SELECTING:
 			if (check_if_arp_succeded(net))
 			{
-#if defined(NETWORK_VERBOSE)
+#if defined(NETWORK_VERBOSE_DHCP)
 				if (0 != (network_verbose & NETWORK_VERBOSE_DHCP))
 				{
 					PUTS("DHCP Someone has the offered IP address.\r\n");
