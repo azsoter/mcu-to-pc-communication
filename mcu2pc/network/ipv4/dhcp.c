@@ -464,21 +464,10 @@ void dhcp_parse_options(const uint8_t *options, int length, dhcp_info_t *info, u
 
 #if defined(NETWORK_DNS_SUPPORT)
 			case DHCP_OPTION_DNS:
-				if (4 <= options[i + 1])
+				for (j = 0; ((j + 3) < options[i + 1]) && ((DHCP_DNS_SLOTS) > (j / 4)); j += 4)
 				{
-#if 1
-					for (j = i + 2; (j < (i + options[i + 1] + 1)) && ((DHCP_DNS_SLOTS) >= ((j - (i + 2)) / 4)); j += 4)
-					{
-						info->dns_address[(j - (i + 2)) / 4] = IP4_ADDRESS(options[j], options[j + 1], options[j + 2], options[j + 3]);
-						print_ip4_address(info->dns_address[(j - (i + 2)) / 4], "DNS Server");
-					}
-#else
-					for (j = 0; (j < options[i + 1]) && ((DHCP_DNS_SLOTS) > (j / 4)); j += 4)
-					{
-						info->dns_address[j / 4] = IP4_ADDRESS(options[j + i + 2], options[j + i + 3], options[j + i + 4], options[j + i + 5]);
-						print_ip4_address(info->dns_address[j / 4], "DNS Server");
-					}
-#endif
+					info->dns_address[j / 4] = IP4_ADDRESS(options[j + i + 2], options[j + i + 3], options[j + i + 4], options[j + i + 5]);
+					print_ip4_address(info->dns_address[j / 4], "DNS Server");
 				}
 				i += options[i + 1] + 1;
 				break;
