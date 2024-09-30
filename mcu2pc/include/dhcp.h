@@ -64,7 +64,7 @@ PACKED_STRUCTURE(struct dhcp_header
 
 typedef struct dhcp_header dhcp_header_t;
 
-#if defined(NETWORK_DNS_SUPPORT)
+#if defined(NETWORK_DNS_SUPPORT) && !defined(DHCP_DNS_SLOTS)
 #define DHCP_DNS_SLOTS 2
 #endif
 

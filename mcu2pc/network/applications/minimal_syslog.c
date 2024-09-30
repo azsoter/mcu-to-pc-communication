@@ -52,7 +52,7 @@
 //
 // https://datatracker.ietf.org/doc/html/rfc5424
 // https://datatracker.ietf.org/doc/html/rfc5426
-//https://datatracker.ietf.org/doc/html/rfc3339
+// https://datatracker.ietf.org/doc/html/rfc3339
 
 
 #define SYSLOG_VERBOSE

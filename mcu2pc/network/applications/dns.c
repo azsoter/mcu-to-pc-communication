@@ -31,6 +31,7 @@
 #include <string.h>
 #include <os_sys.h>
 #include <managed_buffers.h>
+#include <buffer_utilities.h>
 #include <network.h>
 #include <network_routing.h>
 #include <net_interface.h>
@@ -275,21 +276,6 @@ int retrieve_dns_server_by_index(int ix, dns_server_entry_t *entry)
 	return 0;
 }
 // ----------------------------------------------------------------------------------------------------------------------
-// ----------------------------------------------------------------------------------------------------------------------
-// Append a char to a managed buffer.
-// It is used as a factor in building DNS queries.
-//
-static int dns_appendchar(buffer_header_t *mb, uint8_t  c)
-{
-	if (mb->data_length >= mb->full_length)
-	{
-		return -1;
-	}
-
-	mb->data[mb->data_length++] = c;
-	return 0;
-}
-
 // Add a DNS name to a query that is being built as a series of labels with a count byte and characters.
 //
 int build_dns_name(buffer_header_t *mb, const char *host_name, const char *end)
@@ -297,7 +283,7 @@ int build_dns_name(buffer_header_t *mb, const char *host_name, const char *end)
 	uint8_t c;
 	uint8_t *cnt = &(mb->data[mb->data_length]);
 
-	if (0 > dns_appendchar(mb, 0))
+	if (0 >= Buffer_AppendChar(mb, 0))
 	{
 		return -1;
 	}
@@ -308,7 +294,7 @@ int build_dns_name(buffer_header_t *mb, const char *host_name, const char *end)
 
 		if ('.' != c)
 		{
-			if (0 > dns_appendchar(mb, c))
+			if (0 >= Buffer_AppendChar(mb, c))
 			{
 				return -1;
 			}
@@ -323,14 +309,14 @@ int build_dns_name(buffer_header_t *mb, const char *host_name, const char *end)
 		{
 			cnt = &(mb->data[mb->data_length]);
 
-			if (0 > dns_appendchar(mb, 0))
+			if (0 >= Buffer_AppendChar(mb, 0))
 			{
 				return -1;
 			}
 		}
 	}
 
-	if (0 > dns_appendchar(mb, 0))
+	if (0 >= Buffer_AppendChar(mb, 0))
 	{
 		return -1;
 	}
@@ -369,22 +355,22 @@ int build_dns_hostname_resolution_request(buffer_header_t *mb, uint16_t id, uint
 		return -1;
 	}
 
-	if (0 > dns_appendchar(mb, (uint8_t)(query_type >> 8)))
+	if (0 >= Buffer_AppendChar(mb, (uint8_t)(query_type >> 8)))
 	{
 		return -1;
 	}
 
-	if (0 > dns_appendchar(mb, (uint8_t)query_type))
+	if (0 >= Buffer_AppendChar(mb, (uint8_t)query_type))
 	{
 		return -1;
 	}
 
-	if (0 > dns_appendchar(mb, (uint8_t)((DNS_QCLASS_IN) >> 8)))
+	if (0 >= Buffer_AppendChar(mb, (uint8_t)((DNS_QCLASS_IN) >> 8)))
 	{
 		return -1;
 	}
 
-	if (0 > dns_appendchar(mb, (uint8_t)(DNS_QCLASS_IN)))
+	if (0 >= Buffer_AppendChar(mb, (uint8_t)(DNS_QCLASS_IN)))
 	{
 		return -1;
 	}
