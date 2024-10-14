@@ -4,7 +4,7 @@
 *  Created on: Feb 11, 2021
 *      Author: Andras Zsoter andras.zsoter@aequorix.com
 *
-*      Copyright (c) Andras Zsoter 2021-2022.
+*      Copyright (c) Andras Zsoter 2021-2024.
 *
 * Permission is hereby granted, free of charge, to any person obtaining a copy
 * of this software and associated documentation files (the "Software"), to deal
@@ -34,7 +34,12 @@
 #if defined(NETWORK_DNS_SUPPORT)
 #include <dns.h>
 #endif
+
+#define VERBOSE_NETUTILS 1
+
+#if defined(VERBOSE_NETUTILS)
 #include <printing.h>
+#endif
 
 // Create a server listening on the specified port.
 //
@@ -51,7 +56,9 @@ int tcp_server_socket(uint16_t port)
 
 	if (0 > s)
 	{
+#if defined(VERBOSE_NETUTILS)
 		PRINTF("ERROR: %s, socket() call has returned %d\r\n", __FUNCTION__, s);
+#endif
 		return s;
 	}
 
@@ -69,7 +76,9 @@ int tcp_server_socket(uint16_t port)
 
 	if (0 > res)
 	{
+#if defined(VERBOSE_NETUTILS)
 		PRINTF("ERROR: %s, socket_bind(%d) returned=%d\r\n", __FUNCTION__, s, res);
+#endif
 		socket_close(s);
 		return res;
 	}
@@ -78,7 +87,9 @@ int tcp_server_socket(uint16_t port)
 
 	if (0 > res)
 	{
+#if defined(VERBOSE_NETUTILS)
 		PRINTF("ERROR: %s, socket_listen(%d,1) returned=%d\r\n", __FUNCTION__, s, res);
+#endif
 		socket_close(s);
 		return res;
 	}
@@ -96,20 +107,23 @@ int tcp_connect_to_server(const ip_address_t *ip, uint16_t our_port, uint16_t pe
 
 	if (0 > s)
 	{
+#if defined(VERBOSE_NETUTILS)
 		PRINTF("%s(): ERROR: s=%d\r\n", __FUNCTION__, s);
+#endif
 		return s;
 	}
 
 	memset(&address, 0, sizeof(address));
 	address.sin_family = family;
-	// address.sin_addr.s_addr = htonl(INADDR_ANY);
 	address.sin_port = htons(our_port);
 
 	res = socket_bind(s, (struct sockaddr *)&address, sizeof(address));
 
 	if (0 > res)
 	{
+#if defined(VERBOSE_NETUTILS)
 		PRINTF("%s(): ERROR: socket_bind() has returned=%d\r\n", __FUNCTION__, res);
+#endif
 		socket_close(s);
 		return res;
 	}
@@ -123,12 +137,78 @@ int tcp_connect_to_server(const ip_address_t *ip, uint16_t our_port, uint16_t pe
 
 	if (0 > res)
 	{
+#if defined(VERBOSE_NETUTILS)
 		PRINTF("%s(): ERROR: socket_connect() has returned=%d\r\n", __FUNCTION__, res);
+#endif
 		socket_close(s);
 		return res;
 	}
 
 	return s;
+}
+
+// Connect to a server that is specified by name (or an IP address as a string).
+// If the server name is actually a name (not an IP address) try to use IPv6 first
+// but fall back to IPv4 if that fails (assuming both protocols are supported).
+//
+int tcp_connect_to_server_by_name(const char *server, size_t len, uint16_t our_port, uint16_t peer_port)
+{
+	int res;
+	ip_address_t server_ip;
+
+	if ((0 == server) || (0 == len) || (0 == peer_port))
+	{
+		return -1;
+	}
+
+	// Try to parse server as an IP address.
+	res = parse_ip_address(server, len, &server_ip);
+
+	if (0 != res)
+	{
+		// Support for the "[IPv6-address]" syntax.
+		if (('[' == server[0]) && (']' == server[len - 1]))
+		{
+			res = parse_ipv6_address(server + 1, server + (len - 1), &server_ip);
+		}
+	}
+
+	if (0 == res)
+	{
+		res = tcp_connect_to_server(&server_ip, our_port, peer_port);
+		return res;
+	}
+
+#if defined(NETWORK_DNS_SUPPORT)
+	// If DNS is supported assume that the string is a host name and try to retrieve an IP address from a DNS server.
+
+#if defined(NETWORK_IPV6_SUPPORTED)
+	// If IPv6 is supported first try to retrieve the server's IPv6 address and connect to it.
+	res = dns_retrieve_host_IPvX_address(&server_ip, 1, server, len, DEFAULT_DNS_QUERY_TIMEOUT);
+	if (0 == res)
+	{
+		res = tcp_connect_to_server(&server_ip, our_port, peer_port);
+		if (0 <= res)
+		{
+			return res;
+		}
+	}
+#endif
+
+#if defined(NETWORK_IPV4_SUPPORTED)
+	// If we could not establish a connection using IPv6 but IPv4 is supported try to fall back on IPv4.
+	res = dns_retrieve_host_IPvX_address(&server_ip, 0, server, len, DEFAULT_DNS_QUERY_TIMEOUT);
+	if (0 == res)
+	{
+		res = tcp_connect_to_server(&server_ip, our_port, peer_port);
+		return res;
+	}
+#endif
+
+#endif
+
+	// If we are here, there must have been some error, return the last one.
+	return res;
 }
 
 int string_to_ip(ip_address_t *ip, const char *str, size_t len)

@@ -37,6 +37,7 @@ extern "C" {
 
 extern int tcp_server_socket(uint16_t port);
 extern int tcp_connect_to_server(const ip_address_t *ip, uint16_t our_port, uint16_t peer_port);
+extern int tcp_connect_to_server_by_name(const char *server, size_t len, uint16_t our_port, uint16_t peer_port);
 
 extern int parse_ipv4_address(const char *dotted, const char *end, void *ip);
 extern int parse_ipv6_address(const char *str, const char *end, void *ip);

@@ -530,25 +530,29 @@ static int dns_process_query_result(int ix, ip_address_t *host_ip, uint32_t quer
 	int res;
 
 	res = OS_SYS_GETSEMAPHORE(dns_query_event[ix], OS_SYS_MS_TO_TICKS(query_timeout_ms));
+	// PRINTF("%s() res = %d\r\n", __FUNCTION__, res);
+
 	lock_host_list();
 		if (OS_SYS_RESULT_OK == res)
 		{
 			if (!IP_EQ(dns_outstanding_hostname_queries[ix].ip, IP_ADDRESS_ZERO))
 			{
 				*host_ip = dns_outstanding_hostname_queries[ix].ip;
-				memset(&(dns_outstanding_hostname_queries[ix]), 0, sizeof(dns_hostname_query_record_t));
 				done = 1;
 			}
 		}
+
+		memset(&(dns_outstanding_hostname_queries[ix]), 0, sizeof(dns_hostname_query_record_t)); // Always delete query.
 	unlock_host_list();
 
 	return done ? 0 : -1;
 }
 
+#if 0
 // Retrieve the IP address of a host from a particular name server.
 // If IPv6 is supported try to get the IPv6 address, if it fails, try to get an IPv4 address.
 //
-int dns_retrieve_host_address_from_server(ip_address_t *host_ip, ip_address_t *dns_ip,
+int dns_retrieve_host_address_from_server(ip_address_t *host_ip, const ip_address_t *dns_ip,
 		const char *hostname, size_t hostname_length, uint32_t query_timeout_ms)
 {
 	int res;
@@ -574,8 +578,25 @@ int dns_retrieve_host_address_from_server(ip_address_t *host_ip, ip_address_t *d
 #endif
 		return -1;
 }
+#else
+int dns_retrieve_host_address_from_server(ip_address_t *host_ip, const ip_address_t *dns_ip, int ipv6_addr,
+		const char *hostname, size_t hostname_length, uint32_t query_timeout_ms)
+{
+	int res;
+
+	res = dns_query_host_address(dns_ip, ipv6_addr, hostname, hostname_length);
+
+	if (0 <= res)
+	{
+		res = dns_process_query_result(res, host_ip, query_timeout_ms);
+	}
+
+	return res;
+}
+#endif
 
 // Retrieve the host's IP address from DNS iterating through all the name servers if necessary.
+// Prefer IPv6 addresses and use IPv4 as backup.
 //
 int dns_retrieve_host_address(ip_address_t *host_ip, const char *hostname, size_t hostname_length, uint32_t query_timeout_ms)
 {
@@ -588,7 +609,41 @@ int dns_retrieve_host_address(ip_address_t *host_ip, const char *hostname, size_
 	{
 		if (0 == retrieve_dns_server_by_index(i, &dns))
 		{
-			res = dns_retrieve_host_address_from_server(host_ip, &(dns.ip), hostname, hostname_length, query_timeout_ms);
+#if defined(NETWORK_IPV6_SUPPORTED)
+			res = dns_retrieve_host_address_from_server(host_ip, &(dns.ip), 1, hostname, hostname_length, query_timeout_ms);
+			if (0 == res)
+			{
+				return res;
+			}
+#endif
+
+#if defined(NETWORK_IPV4_SUPPORTED)
+			res = dns_retrieve_host_address_from_server(host_ip, &(dns.ip), 0, hostname, hostname_length, query_timeout_ms);
+			if (0 == res)
+			{
+				return res;
+			}
+#endif
+		}
+	}
+	return -1;
+}
+
+// Retrieve the host's IP address from DNS iterating through all the name servers if necessary.
+// User specifies whether to retrieve an IPv4 or IPv6 address.
+//
+int dns_retrieve_host_IPvX_address(ip_address_t *host_ip, int ipv6_addr, const char *hostname, size_t hostname_length, uint32_t query_timeout_ms)
+{
+	int i;
+	int res;
+
+	dns_server_entry_t dns;
+
+	for (i = 0; i < (NETWORK_MAX_DNS_SERVERS); i++)
+	{
+		if (0 == retrieve_dns_server_by_index(i, &dns))
+		{
+			res = dns_retrieve_host_address_from_server(host_ip, &(dns.ip), ipv6_addr, hostname, hostname_length, query_timeout_ms);
 			if (0 == res)
 			{
 				return res;
@@ -597,6 +652,7 @@ int dns_retrieve_host_address(ip_address_t *host_ip, const char *hostname, size_
 	}
 	return -1;
 }
+
 // ----------------------------------------------------------------------------------------------------------------------
 // Skip a name that is encoded as count + characters 'label'.
 //
@@ -641,6 +697,10 @@ void dns_save_information_from_response(uint16_t id, const uint8_t *p, uint16_t 
 {
 	int i;
 	uint32_t ip4addr;
+
+#if defined(DNS_VERBOSE)
+	PRINTF("%s(%u, %p, %u, %u)\r\n", __FUNCTION__, id, p, byte_count, ttl);
+#endif
 #if !defined(NETWORK_IPV6_SUPPORTED)
 	if (4 < byte_count)
 	{
@@ -827,6 +887,10 @@ int dns_hostname_resolution_test(const char *hn)
 	if (0 == res)
 	{
 		print_any_ip_address(&ip, hn);
+	}
+	else
+	{
+		PRINTF("%s(%s) res = %d\r\n", __FUNCTION__, hn, res);
 	}
 	return res;
 }
