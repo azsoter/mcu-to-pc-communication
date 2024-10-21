@@ -207,8 +207,12 @@ void adjust_ipv6_sender_address(network_packet_info_t *np)
 			PUTS("Input was multicast, changing our address to unicast.\r\n");
 		}
 #endif
+#if 1
+		np->our_ip = *ipv6_choose_our_address(np->net, &(np->peer_ip));
+#else
 		/** TODO Once we have other addresses it may need to be something else than link local. **/
 		np->our_ip = np->net->net_my_link_local_ip6_address;
+#endif
 	}
 }
 // --------------------------------------------------------------------------------------------------------------
