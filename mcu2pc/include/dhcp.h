@@ -77,7 +77,9 @@ struct dhcp_info
 #if defined(NETWORK_DNS_SUPPORT)
 	ip4_address_t dns_address[DHCP_DNS_SLOTS];
 #endif
-	uint32_t lease_time;
+	uint32_t lease_time;		// Seconds
+	uint32_t lease_start;		// Seconds
+	uint32_t periodic_spacing; 	// Seconds
 	ethernet_mac_address_t server_mac;
 };
 typedef struct dhcp_info dhcp_info_t;
@@ -180,6 +182,7 @@ timers T1, T2   ------------  send DHCPREQUEST      |               |
 extern int process_dhcp_packet(network_packet_info_t *np, dhcp_header_t *header, int length, uint8_t *output, int output_length);
 //extern int dhcp_send_discover(void);
 extern void dhcp_negotiation(network_interface_t *net);
+extern void dhcp_periodic(network_interface_t *net);
 
 #endif // defined(NETWORK_ETHERNET_SUPPORTED) && defined(NETWORK_IPV4_DHCP_SUPPORTED) && defined(NETWORK_IPV4_SUPPORTED)
 

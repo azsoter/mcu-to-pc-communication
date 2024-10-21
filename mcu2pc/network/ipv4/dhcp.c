@@ -618,6 +618,8 @@ int process_dhcp_packet(network_packet_info_t *np, dhcp_header_t *dhcph, int len
 			}
 #endif
 			DHCP_Info = info;
+			DHCP_Info.lease_start = OS_SYS_TICKS_TO_SECONDS(OS_SYS_GET_TIME_TICKS());
+			// DHCP_Info.lease_time = 300; // For testing.
 			dhcp_set_state(DHCP_STATE_BOUND);
 			return 0;
 
@@ -716,7 +718,7 @@ void dhcp_negotiation(network_interface_t *net)
 {
 	OS_SYS_Time t = OS_SYS_GET_TIME_TICKS();
 	//OS_SYS_Time dt;
-	OS_SYS_Time timeout = OS_SYS_MS_TO_TICKS(DHCP_NEGOTIATION_TIMEOUT_MS );
+	OS_SYS_Time timeout = OS_SYS_MS_TO_TICKS(DHCP_NEGOTIATION_TIMEOUT_MS);
 	OS_SYS_Time giveup_time = t + timeout;
 	uint32_t delta_ms;
 	uint32_t retry_time_ms;
@@ -840,6 +842,38 @@ void dhcp_negotiation(network_interface_t *net)
 	{
 		PUTS("Failed to lease an IP address from DHCP.\r\n");
 		auto_config_link_local_ip(net);
+	}
+}
+
+// After half the IP address lease time has expired just send another request to the server so the lease gets renewed.
+// This is just a very crude implementation (request is sent as broadcast) to prevent the lease from expiring
+// otherwise we could be using an address that the server has already leased to someone else.
+//
+// This could be more sophisticated, but for the intended use cases this implementation should do.
+//
+void dhcp_periodic(network_interface_t *net)
+{
+	OS_SYS_Time now;
+	uint32_t now_s;
+
+	// Only do this if we actually have a leased IP address.
+	if (DHCP_STATE_BOUND == dhcp_state)
+	{
+		now = OS_SYS_GET_TIME_TICKS();
+		now_s = OS_SYS_TICKS_TO_SECONDS(now);
+
+		if ( ((DHCP_Info.lease_start + (DHCP_Info.lease_time / 2)) + DHCP_Info.periodic_spacing) < now_s )
+		{
+#if defined(NETWORK_VERBOSE_DHCP)
+			if (0 != (network_verbose & NETWORK_VERBOSE_DHCP))
+			{
+				PRINTF("start=%8u, period=%8u, spacing=%8u, now_s=%8u\r\n", DHCP_Info.lease_start, DHCP_Info.lease_time, DHCP_Info.periodic_spacing, now_s);
+				PUTS("Sending request to renew DHCP IP address lease.\r\n");
+			}
+#endif
+			dhcp_send_request(net, &DHCP_Info, dhcp_xid);
+			DHCP_Info.periodic_spacing += 20;
+		}
 	}
 }
 #endif // defined(NETWORK_ETHERNET_SUPPORTED) && defined(NETWORK_IPV4_DHCP_SUPPORTED) && defined(NETWORK_IPV4_SUPPORTED)
