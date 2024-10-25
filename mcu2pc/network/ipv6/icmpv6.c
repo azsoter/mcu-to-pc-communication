@@ -4,7 +4,7 @@
 *  Created on: Aug 18, 2023
 *      Author: Andras Zsoter andras.zsoter@aequorix.com
 *
-*      Copyright (c) Andras Zsoter 2023.
+*      Copyright (c) Andras Zsoter 2023-2024.
 *
 * Permission is hereby granted, free of charge, to any person obtaining a copy
 * of this software and associated documentation files (the "Software"), to deal
@@ -394,6 +394,169 @@ int send_icmpv6_mld_report(network_interface_t *net, int version)
 	return res;
 }
 // --------------------------------------------------------------------------------------------------------------
+// Create an unsolicited neighbor advertisement by filling in the appropriate
+// fields in the structure.
+//
+int create_unsolicited_icmpv6_neighbor_advertisement(network_packet_info_t *np, icmpv6_neighbor_advertisement_t *oh)
+{
+	network_interface_t *net;
+	int i;
+	int length;
+
+	if ((0 == np) || (0 == oh))
+	{
+		return -1;
+	}
+
+	net = np->net;
+
+	if (0 == net)
+	{
+		return -1;
+	}
+
+	oh->code = 0;
+	oh->type = ICMPv6_TYPE_NEIGHBOR_ADVERTISEMENT;
+	oh->flags = htonl(ICMPv6_NEIGHBOR_ADVERTISEMENT_FLAG_OVERRIDE);
+
+	oh->target_address = np->our_ip;
+	length = sizeof(icmpv6_header_t) + sizeof(ip6_address_t);
+
+	if (ip6address_equal(&(np->peer_ip), &ipv6_all_zeroes)) // This can happen if someone is bringing up a link local address.
+	{
+		np->peer_ip = ipv6_all_nodes_ll;
+	}
+
+#if defined(NETWORK_ETHERNET_SUPPORTED)
+	if (NetIF_Ethernet == net->interface_type)
+	{
+		if (ip6address_equal(&(np->peer_ip), &ipv6_all_nodes_ll))
+		{
+			ipv6_fill_multicast_mac_address(&ipv6_all_nodes_ll, np->peer_mac.bytes);
+			np->is_unicast = 0;
+		}
+
+		((icmpv6_option_link_layer_address_eth_t *)(oh->options))->type = ICMPv6_NDP_OPTION_TYPE_TARGET_LINK_LAYER_ADDRESS;
+		((icmpv6_option_link_layer_address_eth_t *)(oh->options))->length = 1;
+
+		for (i = 0; i < 6; i++)
+		{
+			((icmpv6_option_link_layer_address_eth_t *)(oh->options))->mac_address[i] = net->net_my_hw_addr.bytes[i];
+		}
+		length += 8;
+
+		np->our_mac = np->net->net_my_hw_addr;
+	}
+#endif
+	oh->checksum = 0;
+
+
+#if defined(NETWORK_SOFTWARE_ICMP_CHECKSUM)
+	if (0 == (NET_OFFLOAD_CHECKSUM_ICMPV6 & net->net_offload_checksum))
+	{
+		set_icmpv6_checksum(np, (icmpv6_header_t *)oh, length);
+	}
+#endif
+
+#if defined(NETWORK_VERBOSE)
+	if (0 != (network_verbose & NETWORK_VERBOSE_ICMPv6))
+	{
+		PUTS("Unsolicited neighbor advertisement:\r\n");
+		HEXDUMP(oh, length);
+		print_ip6_address(&np->our_ip, "From: ");
+		print_ip6_address(&np->peer_ip, "To: ");
+		print_ip6_address(&(oh->target_address), "Target ");
+	}
+#endif
+	return length;
+
+}
+
+// Announce our IPv6 address (link-local or SLAAC) by broadcasting it to the link-local all nodes address.
+//
+int announce_our_ipv6_address(network_interface_t *net, int use_slaac_address)
+{
+	int len, res;
+	buffer_header_t *mb;
+	network_packet_info_t npi = { 0 };
+
+#if defined(NETWORK_VERBOSE)
+	if (0 != (network_verbose & NETWORK_VERBOSE_ICMPv6))
+	{
+		PRINTF("%s(%s,%d):\r\n", __FUNCTION__, net->net_name, use_slaac_address);
+	}
+#endif
+
+	if (0 == net)
+	{
+		return -1;
+	}
+
+	npi.net = net;
+	npi.protocol = IPv6_PROTOCOL_ICMP;
+	npi.type = ETHERTYPE_IPV6;
+	npi.is_ipv6 = 1;
+	// npi.is_unicast = 1;
+
+	if (use_slaac_address)
+	{
+		if (net->net_ipv6_gateway.ipv6_slaac_address_ready)
+		{
+			npi.our_ip = net->net_ipv6_gateway.my_ipv6_slaac_address;
+		}
+		else
+		{
+			return -1;
+		}
+	}
+	else
+	{
+		npi.our_ip = net->net_my_link_local_ip6_address;
+	}
+
+#if defined(NETWORK_ETHERNET_SUPPORTED)
+	if (NetIF_Ethernet == net->interface_type)
+	{
+		npi.our_mac = net->net_my_hw_addr;
+	}
+#endif
+	npi.peer_ip = ipv6_all_nodes_ll;
+	npi.is_unicast = 0;
+
+	mb = GetPooledBuffer(OS_SYS_TIMEOUT_FOREVER);
+
+	if (0 == mb)
+	{
+		return -1;
+	}
+
+	len = create_unsolicited_icmpv6_neighbor_advertisement(&npi, (icmpv6_neighbor_advertisement_t *)(mb->buffer + net->net_hw_header_size + net->net_ip6_header_size));
+
+	len += create_ip6_header(&npi, (ip6_header_t *)(mb->buffer + net->net_hw_header_size), len);
+
+#if defined(NETWORK_ETHERNET_SUPPORTED)
+	if (NetIF_Ethernet == net->interface_type)
+	{
+		len += create_ethernet_header(net, mb->buffer, npi.type, &(npi.peer_mac), 0);
+	}
+#endif
+
+	mb->data = mb->buffer;
+	mb->data_length = len;
+
+#if defined(NETWORK_VERBOSE)
+	if (0 != (network_verbose & NETWORK_VERBOSE_ICMPv6))
+	{
+		//PRINTF("%s(%s,%d) len = %d\r\n", __FUNCTION__, net->net_name, use_slaac_address, len);
+		HEXDUMP(mb->data, mb->data_length);
+		print_all_low_level_headers(net, mb->data);
+	}
+#endif
+
+	res = NetInterface_Transmit_Buffer(&npi, mb, 8);
+	return res;
+}
+// --------------------------------------------------------------------------------------------------------------
 // Process ICMPv6 messages here.
 int process_icmpv6(network_packet_info_t *np, icmpv6_header_t *header, int length, uint8_t hop_limit, uint8_t *output, int output_length)
 {
@@ -591,10 +754,24 @@ int process_icmpv6(network_packet_info_t *np, icmpv6_header_t *header, int lengt
 					HEXDUMP(header, length);
 				}
 #endif
-				//if (0 == memcmp(&(net->net_my_link_local_ip6_address), header + 1, sizeof(ip6_address_t)))
+
 				if (ip6address_equal(&(net->net_my_link_local_ip6_address), &((icmpv6_neighbor_advertisement_t *)header)->target_address))
 				{
-#if defined(NETWORK_VERBOSE)
+					// Since we can send advertisement, if we receive one, we need to check if we have sent it ourselves.
+					// Normally this should not happen since we don't receive our own broadcasts,
+					// but the MAC can be programmed to accept them.
+					if (np->is_looped)
+					{
+#if defined(NETWORK_VERBOSE_ICMPv6)
+						if (0 != (network_verbose & NETWORK_VERBOSE_ICMPv6))
+						{
+							PUTS("We have sent this advertisement, just ignore it.\r\n");
+						}
+#endif
+						return 0;
+					}
+
+#if defined(NETWORK_VERBOSE_ICMPv6)
 					if (0 != (network_verbose & NETWORK_VERBOSE_ICMPv6))
 					{
 						PUTS("Duplicate address (Link Local).\r\n");
@@ -608,7 +785,19 @@ int process_icmpv6(network_packet_info_t *np, icmpv6_header_t *header, int lengt
 				else if (net->net_ipv6_gateway.ipv6_slaac_address_is_set &&
 						ip6address_equal(&net->net_ipv6_gateway.my_ipv6_slaac_address, &((icmpv6_neighbor_advertisement_t *)header)->target_address))
 				{
-#if defined(NETWORK_VERBOSE)
+					// Same as above.
+					if (np->is_looped)
+					{
+#if defined(NETWORK_VERBOSE_ICMPv6)
+						if (0 != (network_verbose & NETWORK_VERBOSE_ICMPv6))
+						{
+							PUTS("We have sent this advertisement, just ignore it.\r\n");
+						}
+#endif
+						return 0;
+					}
+
+#if defined(NETWORK_VERBOSE_ICMPv6)
 					if (0 != (network_verbose & NETWORK_VERBOSE_ICMPv6))
 					{
 						PUTS("Duplicate address (SLAAC).\r\n");

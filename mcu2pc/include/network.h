@@ -297,6 +297,7 @@ struct network_packet_info
 	uint8_t protocol;
 	uint8_t is_ipv6:1;
 	uint8_t is_unicast:1;
+	uint8_t is_looped:1;
 	network_interface_t *net;
 };
 typedef struct network_packet_info network_packet_info_t;

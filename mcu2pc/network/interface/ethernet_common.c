@@ -62,9 +62,10 @@ int create_ethernet_header(const network_interface_t *net, void *header, uint16_
 int ethernet_process_packet(network_interface_t *net, uint8_t *buffer, int length, uint8_t *output_buffer, int output_buffer_length)
 {
 	int out_length = 0;
-	int broadcast_mac;
+	int broadcast_mac = 1;
 	int i;
-	int f;
+	int f = 1;
+	int looped = 1;
 #if defined(NETWORK_IPV6_SUPPORTED)
 	int xtra_mac[2];
 #endif
@@ -82,8 +83,8 @@ int ethernet_process_packet(network_interface_t *net, uint8_t *buffer, int lengt
 
 	np.type = ntohs(eh->ethertype);
 
-	f = 1;
-	broadcast_mac = 1;
+	//f = 1;
+	//broadcast_mac = 1;
 
 #if defined(NETWORK_IPV6_SUPPORTED)
 	xtra_mac[0] = 1;
@@ -95,6 +96,7 @@ int ethernet_process_packet(network_interface_t *net, uint8_t *buffer, int lengt
 		np.peer_mac.bytes[i] = eh->source_mac[i];
 		np.our_mac.bytes[i]  = eh->destination_mac[i];
 		f &= (eh->destination_mac[i] == net->net_my_hw_addr.bytes[i]);
+		looped &= (eh->source_mac[i] == net->net_my_hw_addr.bytes[i]);
 		broadcast_mac &= (0xFF == eh->destination_mac[i]);
 
 #if defined(NETWORK_IPV6_SUPPORTED)
@@ -125,6 +127,7 @@ int ethernet_process_packet(network_interface_t *net, uint8_t *buffer, int lengt
 	np.our_port = 0;
 	np.is_ipv6 = 0;
 	np.is_unicast = !broadcast_mac;
+	np.is_looped = looped;
 
 #if defined(NETWORK_VERBOSE)
 		if (0 != (network_verbose & NETWORK_VERBOSE_ETHERNET))
