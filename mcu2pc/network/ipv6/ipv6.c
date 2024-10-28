@@ -799,6 +799,9 @@ void ipv6_periodic_slaac(network_interface_t *net)
 			net->net_ipv6_gateway.ipv6_slaac_address_ready = 1;
 			net->net_ipv6_mld_request = 1;
 			net->net_ipv6_gateway.state_changed = 1;
+#if defined(ANNOUNCE_SLAAC_ADDRESS)
+			announce_our_ipv6_address(net, 1);
+#endif
 		}
 	}
 }
