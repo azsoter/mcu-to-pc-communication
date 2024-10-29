@@ -48,9 +48,9 @@
 
 const uint8_t solicited_node_multicast_prefix[13] = { 0xFF, 0x02, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x01, 0xFF };
 const ip6_address_t ipv6_all_zeroes      = { 0 };
-const ip6_address_t ipv6_all_nodes_ll    = { { 0xff, 0x002, 0, 0,  0, 0, 0, 0,  0, 0, 0, 0,  0, 0, 0, 1 } };
-const ip6_address_t ipv6_all_routers_ll  = { { 0xff, 0x002, 0, 0,  0, 0, 0, 0,  0, 0, 0, 0,  0, 0, 0, 2 } };
-const ip6_address_t ipv6_mld_v2_reports  = { { 0xff, 0x002, 0, 0,  0, 0, 0, 0,  0, 0, 0, 0,  0, 0, 0, 0x16 } };
+const ip6_address_t ipv6_all_nodes_ll    = { { 0xff, 0x02, 0, 0,  0, 0, 0, 0,  0, 0, 0, 0,  0, 0, 0, 1 } };
+const ip6_address_t ipv6_all_routers_ll  = { { 0xff, 0x02, 0, 0,  0, 0, 0, 0,  0, 0, 0, 0,  0, 0, 0, 2 } };
+const ip6_address_t ipv6_mld_v2_reports  = { { 0xff, 0x02, 0, 0,  0, 0, 0, 0,  0, 0, 0, 0,  0, 0, 0, 0x16 } };
 
 // https://tools.ietf.org/html/rfc4861
 
@@ -289,6 +289,38 @@ int process_udp_ipv6(network_packet_info_t *np, struct udp_header *header, int l
 
 	return (0 == res) ? 0 : -1;
 }
+
+#if defined(NETWORK_ETHERNET_SUPPORTED)
+// Return non-zero if it is a multicast address that we are interested in.
+//
+int ipv6_check_multicast_mac(const network_interface_t *net, const ethernet_mac_address_t *mac)
+{
+	if ((0x33 != mac->bytes[0]) || (0x33 != mac->bytes[1]))
+	{
+		return 0;
+	}
+
+	// Solicited node link-local multicast MAC address.
+	if ((mac->bytes[2] == solicited_node_multicast_prefix[12]) &&
+		(mac->bytes[3] == net->net_my_link_local_ip6_address.bytes[13]) &&
+		(mac->bytes[4] == net->net_my_link_local_ip6_address.bytes[14]) &&
+		(mac->bytes[5] == net->net_my_link_local_ip6_address.bytes[15]) )
+	{
+		return 1;
+	}
+
+	// All nodes link-local multicast MAC address.
+	if ((mac->bytes[2] == ipv6_all_nodes_ll.bytes[12]) &&
+		(mac->bytes[3] == ipv6_all_nodes_ll.bytes[13]) &&
+		(mac->bytes[4] == ipv6_all_nodes_ll.bytes[14]) &&
+		(mac->bytes[5] == ipv6_all_nodes_ll.bytes[15]) )
+	{
+		return 1;
+	}
+
+	return 0;
+}
+#endif
 
 // Process IPv6 option headers.
 // This is really basic, basically mostly just skip over option headers so we can process packets that have such headers.
@@ -907,21 +939,6 @@ int ipv6_init_interface(network_interface_t *net)
 		PRINTF("Incompatible network interface %d\r\n", net->interface_type);
 		return -1;
 	}
-
-#if defined(NETWORK_ETHERNET_SUPPORTED)
-	if (NetIF_Ethernet == net->interface_type)
-	{
-		// MAC address for the solicited mode link local multicasts.
-		net->net_ipv6_additional_hw_addresses[0].bytes[0] = 0x33;
-		net->net_ipv6_additional_hw_addresses[0].bytes[1] = 0x33;
-		net->net_ipv6_additional_hw_addresses[0].bytes[2] = solicited_node_multicast_prefix[12];
-		net->net_ipv6_additional_hw_addresses[0].bytes[3] = net->net_my_link_local_ip6_address.bytes[13];
-		net->net_ipv6_additional_hw_addresses[0].bytes[4] = net->net_my_link_local_ip6_address.bytes[14];
-		net->net_ipv6_additional_hw_addresses[0].bytes[5] = net->net_my_link_local_ip6_address.bytes[15];
-
-		ipv6_fill_multicast_mac_address(&ipv6_all_nodes_ll, net->net_ipv6_additional_hw_addresses[1].bytes);
-	}
-#endif
 
 	print_ip6_address(&net->net_my_link_local_ip6_address, "My IPv6 link local");
 

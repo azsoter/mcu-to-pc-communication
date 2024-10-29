@@ -251,9 +251,6 @@ struct network_interface
 #if defined(NETWORK_IPV6_SUPPORTED)
 	ipv6_router_information_t 	net_ipv6_gateway;
 	ip6_address_t			  	net_my_link_local_ip6_address;
-#if defined(NETWORK_ETHERNET_SUPPORTED)
-	ethernet_mac_address_t  	net_ipv6_additional_hw_addresses[NETWORK_ADDITONAL_IPV6_MAC_ADDRESSES];
-#endif
 #endif
 	uint16_t				net_hw_header_size;		// For calculating offsets in buffers.
 	uint16_t				net_ip4_header_size;	// For calculating offsets in buffers, number should include options.

@@ -102,6 +102,10 @@ extern int ipv6_init(void);
 extern int ipv6_init_interface(network_interface_t *net);
 extern void adjust_ipv6_sender_address(network_packet_info_t *np);
 
+#if defined(NETWORK_ETHERNET_SUPPORTED)
+extern int ipv6_check_multicast_mac(const network_interface_t *net, const ethernet_mac_address_t *mac);
+#endif
+
 #if defined(NETWORK_SOFTWARE_CHECKSUMS)
 
 extern uint16_t calculate_udp_checksum_ipv6(ip6_header_t *ih, udp_header_t *udp);

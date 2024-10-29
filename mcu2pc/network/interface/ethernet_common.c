@@ -4,7 +4,7 @@
 *  Created on: Feb 5, 2021
 *      Author: Andras Zsoter andras.zsoter@aequorix.com
 *
-*      Copyright (c) Andras Zsoter 2020-2022.
+*      Copyright (c) Andras Zsoter 2021-2024.
 *
 * Permission is hereby granted, free of charge, to any person obtaining a copy
 * of this software and associated documentation files (the "Software"), to deal
@@ -59,74 +59,65 @@ int create_ethernet_header(const network_interface_t *net, void *header, uint16_
 	return sizeof(ethernet_header_t);
 }
 // ------------------------------------ Higher level / device independent Ethernet functions -----------------------------------------
+
 int ethernet_process_packet(network_interface_t *net, uint8_t *buffer, int length, uint8_t *output_buffer, int output_buffer_length)
 {
+	network_packet_info_t np = { 0 };
 	int out_length = 0;
-	int broadcast_mac = 1;
-	int i;
-	int f = 1;
+	int is_our_mac = 1;
 	int looped = 1;
-#if defined(NETWORK_IPV6_SUPPORTED)
-	int xtra_mac[2];
-#endif
+	int i;
 
 	ethernet_header_t *eh = (ethernet_header_t *)buffer;
 	ethernet_header_t *oh = (ethernet_header_t *)output_buffer;
 	int payload_length = length - sizeof(ethernet_header_t);
 	uint8_t *payload = buffer + sizeof(ethernet_header_t);
-
-	network_packet_info_t np;
+	uint8_t broadcast_mac_check = 0xFF;
 
 	np.net    = net;
 	np.buffer = buffer;
 	np.length = length;
-
 	np.type = ntohs(eh->ethertype);
-
-	//f = 1;
-	//broadcast_mac = 1;
-
-#if defined(NETWORK_IPV6_SUPPORTED)
-	xtra_mac[0] = 1;
-	xtra_mac[1] = 1;
-#endif
+	np.is_unicast = (0 == (0x01 & eh->destination_mac[0])) ? 1 : 0;
 
 	for (i = 0; i < ETHERNET_MAC_ADDRESS_LENGTH; i++)
 	{
 		np.peer_mac.bytes[i] = eh->source_mac[i];
 		np.our_mac.bytes[i]  = eh->destination_mac[i];
-		f &= (eh->destination_mac[i] == net->net_my_hw_addr.bytes[i]);
+		is_our_mac &= (eh->destination_mac[i] == net->net_my_hw_addr.bytes[i]);
+		broadcast_mac_check &= eh->destination_mac[i];
 		looped &= (eh->source_mac[i] == net->net_my_hw_addr.bytes[i]);
-		broadcast_mac &= (0xFF == eh->destination_mac[i]);
-
-#if defined(NETWORK_IPV6_SUPPORTED)
-		xtra_mac[0] = (net->net_ipv6_additional_hw_addresses[0].bytes[i] == eh->destination_mac[i]);
-		xtra_mac[1] = (net->net_ipv6_additional_hw_addresses[1].bytes[i] == eh->destination_mac[i]);
-#endif
 	}
 
-#if defined(NETWORK_VERBOSE)
-	if (0 != (network_verbose & NETWORK_VERBOSE_ERROR))
+	if (np.is_unicast)
 	{
-#if defined(NETWORK_IPV6_SUPPORTED)
-		if (!f & !broadcast_mac & !xtra_mac[0] & !xtra_mac[1])
-#else
-		if (!f & !broadcast_mac)
-#endif
+		if (!is_our_mac)
 		{
-			print_mac_address(eh->destination_mac, "Destination MAC address is not ours.");
+#if defined(NETWORK_VERBOSE_ERROR)
+			if (0 != (network_verbose & NETWORK_VERBOSE_ERROR))
+			{
+				print_mac_address(eh->destination_mac, "Destination MAC address is not ours.");
+			}
+#endif
+			return -1;
 		}
 	}
+	else
+	{
+		if ((0xFF != broadcast_mac_check)
+#if defined(NETWORK_IPV6_SUPPORTED)
+				&& !ipv6_check_multicast_mac(net, &(np.our_mac))
 #endif
+				)
+		{
+			return -1;
+		}
+	}
 
 	np.payload_offset = net->net_hw_header_size;
 	np.protocol = 0xFF;
 	SET_IPv4_Addr(np.peer_ip, DUMMY_IP4_ADDRESS);
 	SET_IPv4_Addr(np.our_ip, DUMMY_IP4_ADDRESS);
-	np.peer_port = 0;
-	np.our_port = 0;
-	np.is_ipv6 = 0;
-	np.is_unicast = !broadcast_mac;
 	np.is_looped = looped;
 
 #if defined(NETWORK_VERBOSE)
