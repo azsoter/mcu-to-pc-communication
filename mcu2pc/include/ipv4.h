@@ -53,6 +53,10 @@ extern uint16_t calculate_tcp_checksum_ipv4(ip4_header_t *ih, tcp_segment_header
 
 #endif // defined(NETWORK_SOFTWARE_CHECKSUMS)
 
+#if defined(NETWORK_ETHERNET_SUPPORTED)
+extern int ipv4_check_multicast_mac(const network_interface_t *net, const ethernet_mac_address_t *mac);
+#endif
+
 #endif // defined(NETWORK_IPV4_SUPPORTED)
 
 #ifdef __cplusplus

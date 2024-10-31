@@ -52,6 +52,10 @@ const ip6_address_t ipv6_all_nodes_ll    = { { 0xff, 0x02, 0, 0,  0, 0, 0, 0,  0
 const ip6_address_t ipv6_all_routers_ll  = { { 0xff, 0x02, 0, 0,  0, 0, 0, 0,  0, 0, 0, 0,  0, 0, 0, 2 } };
 const ip6_address_t ipv6_mld_v2_reports  = { { 0xff, 0x02, 0, 0,  0, 0, 0, 0,  0, 0, 0, 0,  0, 0, 0, 0x16 } };
 
+#if defined(NETWORK_MDNS_SUPPORT)
+const ip6_address_t ipv6_mdns_ll  = { { 0xff, 0x02, 0, 0,  0, 0, 0, 0,  0, 0, 0, 0,  0, 0, 0, 0xfb } };
+#endif
+
 // https://tools.ietf.org/html/rfc4861
 
 // For locking router/gateway status updates based on router advertisement / NDP and periodic housekeeping.
@@ -207,12 +211,7 @@ void adjust_ipv6_sender_address(network_packet_info_t *np)
 			PUTS("Input was multicast, changing our address to unicast.\r\n");
 		}
 #endif
-#if 1
 		np->our_ip = *ipv6_choose_our_address(np->net, &(np->peer_ip));
-#else
-		/** TODO Once we have other addresses it may need to be something else than link local. **/
-		np->our_ip = np->net->net_my_link_local_ip6_address;
-#endif
 	}
 }
 // --------------------------------------------------------------------------------------------------------------
@@ -317,6 +316,17 @@ int ipv6_check_multicast_mac(const network_interface_t *net, const ethernet_mac_
 	{
 		return 1;
 	}
+
+#if defined(NETWORK_MDNS_SUPPORT)
+	// mDNS broadcast destination.
+	if ((mac->bytes[2] == ipv6_mdns_ll.bytes[12]) &&
+		(mac->bytes[3] == ipv6_mdns_ll.bytes[13]) &&
+		(mac->bytes[4] == ipv6_mdns_ll.bytes[14]) &&
+		(mac->bytes[5] == ipv6_mdns_ll.bytes[15]) )
+	{
+		return 1;
+	}
+#endif
 
 	return 0;
 }
@@ -484,6 +494,12 @@ int process_ipv6(network_packet_info_t *np, ip6_header_t *header, int length, ui
 	{
 		res =	ipv6_check_solicited_node_multicast_prefix(&(net->net_my_link_local_ip6_address), &(header->destination_ip)) ||
 				ip6address_equal(&ipv6_all_nodes_ll, &(header->destination_ip));
+#if defined(NETWORK_MDNS_SUPPORT)
+		if (!res)
+		{
+			res = ip6address_equal(&ipv6_mdns_ll, &(header->destination_ip));
+		}
+#endif
 	}
 
 	if (!res)
@@ -889,7 +905,6 @@ uint16_t network_MDDS6(network_interface_t *net)
 	return net->net_mtu - net->net_ip6_header_size;
 }
 // --------------------------------------------------------------------------------------------------------------
-// FE80:0000:0000:0000:0280:E1FF:FE00:0000
 // Initialize data for the IPv6 machinery.
 int ipv6_init_interface(network_interface_t *net)
 {

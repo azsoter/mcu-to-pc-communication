@@ -114,6 +114,18 @@ typedef struct dns_header dns_header_t;
 extern uint16_t dns_client_port;
 extern int ProcessIncomingDNSResponse(network_packet_info_t *np, const dns_header_t *dh, int length, uint8_t *output, int output_length);
 
+extern const uint8_t *dns_skip_name(const uint8_t *p, const uint8_t *end);
+
+#if defined(NETWORK_MDNS_SUPPORT)
+#define NETWORK_MDNS_PORT 5353
+
+#define MDNS_UNICAST_RESPONSE_DESIRED_BIT 0x8000
+#define MDNS_CASH_FLUSH 0x8000
+#define MDNS_CLASS_MASK 0x7FFF
+
+extern int ProcessIncomingMulticastDNSResponse(network_packet_info_t *np, const dns_header_t *dh, int length, uint8_t *output, int output_length);
+#endif
+
 #endif
 
 #ifdef __cplusplus

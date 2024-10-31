@@ -340,6 +340,7 @@ struct network_statistics
 };
 
 #define DUMMY_IP4_ADDRESS 0xFFFFFFFF
+#define MDNS_IPV4_ADDRESS 0xE00000FB
 // --------------------------------------------------------
 #if defined(NETWORK_IPV6_SUPPORTED)
 extern void ipv6_periodic(network_interface_t *net);

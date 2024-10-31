@@ -108,7 +108,10 @@ int ethernet_process_packet(network_interface_t *net, uint8_t *buffer, int lengt
 #if defined(NETWORK_IPV6_SUPPORTED)
 				&& !ipv6_check_multicast_mac(net, &(np.our_mac))
 #endif
-				)
+#if defined(NETWORK_IPV4_SUPPORTED)
+				&& !ipv4_check_multicast_mac(net, &(np.our_mac))
+#endif
+		   )
 		{
 			return -1;
 		}

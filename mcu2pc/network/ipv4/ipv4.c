@@ -4,7 +4,7 @@
 *  Created on: Feb 10, 2021
 *      Author: Andras Zsoter andras.zsoter@aequorix.com
 *
-*      Copyright (c) Andras Zsoter 2021-2022.
+*      Copyright (c) Andras Zsoter 2021-2024.
 *
 * Permission is hereby granted, free of charge, to any person obtaining a copy
 * of this software and associated documentation files (the "Software"), to deal
@@ -235,6 +235,29 @@ int process_udp_ipv4(network_packet_info_t *np, struct udp_header *header, int l
 	return (0 == res) ? 0 : -1;
 }
 // ------------------------------------------------------------------------------------------
+#if defined(NETWORK_ETHERNET_SUPPORTED)
+// Return non-zero if it is a multicast address that we are interested in.
+//
+int ipv4_check_multicast_mac(const network_interface_t *net, const ethernet_mac_address_t *mac)
+{
+	// IPv4 multicast range.
+	if ((0x01 != mac->bytes[0]) || (0x00 != mac->bytes[1])  || (0x5e != mac->bytes[2]))
+	{
+		return 0;
+	}
+#if defined(NETWORK_MDNS_SUPPORT)
+	// Multicast address for mDNS.
+	if (((uint8_t)((MDNS_IPV4_ADDRESS) >> 16) == mac->bytes[3])
+		&& ((uint8_t)((MDNS_IPV4_ADDRESS) >> 8) == mac->bytes[4])
+		&& ((uint8_t)(MDNS_IPV4_ADDRESS) == mac->bytes[5]))
+	{
+		return 1;
+	}
+#endif
+	return 0;
+}
+#endif
+// ------------------------------------------------------------------------------------------
 int process_ipv4(network_packet_info_t *np, struct ip4_header *header, int length, uint8_t *output, int output_length)
 {
 	int res = -1;
@@ -271,7 +294,11 @@ int process_ipv4(network_packet_info_t *np, struct ip4_header *header, int lengt
 	}
 #endif
 
-	if ((net->net_my_ip_addr != our_ip) && (0xFFFFFFFF != our_ip))
+	if ((net->net_my_ip_addr != our_ip) && (0xFFFFFFFF != our_ip)
+#if defined(NETWORK_MDNS_SUPPORT)
+			&& (MDNS_IPV4_ADDRESS != our_ip)
+#endif
+	   )
 	{
 		// Not ours, and not broadcast, ignore it.
 		return 0;
