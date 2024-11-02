@@ -32,6 +32,7 @@
 #if !defined(NETWORK_DNS_SUPPORT)
 #error In order to have mDNS DNS support also must be turned on.
 #endif
+// https://datatracker.ietf.org/doc/html/rfc6762
 
 #include <string.h>
 #include <os_sys.h>
@@ -115,7 +116,7 @@ int ProcessIncomingMulticastDNSResponse(network_packet_info_t *np, const dns_hea
 					}
 
 #if defined(NETWORK_IPV4_SUPPORTED)
-					if (DNS_RR_TYPE_A == query_type)
+					if ((DNS_RR_TYPE_A == query_type) && !np->is_ipv6)
 					{
 						memcpy(op, name, p - name);
 						op += (p - name);
@@ -138,7 +139,7 @@ int ProcessIncomingMulticastDNSResponse(network_packet_info_t *np, const dns_hea
 					}
 #endif
 #if defined(NETWORK_IPV6_SUPPORTED)
-					if (DNS_RR_TYPE_AAAA == query_type)
+					if ((DNS_RR_TYPE_AAAA == query_type) && np->is_ipv6)
 					{
 						memcpy(op, name, p - name);
 						op += (p - name);
@@ -190,6 +191,11 @@ int ProcessIncomingMulticastDNSResponse(network_packet_info_t *np, const dns_hea
 #endif
 		if (!np->is_unicast)
 		{
+			if (NETWORK_MDNS_PORT != np->peer_port) // Some resolver that is not a full mDNS implementation.
+			{
+				// We must send a unicast answer.
+				unicast_response_ok = 1;
+			}
 #if defined(NETWORK_IPV6_SUPPORTED)
 			if (np->is_ipv6 && (0 == unicast_response_ok))
 			{
