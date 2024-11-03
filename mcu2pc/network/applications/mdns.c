@@ -34,6 +34,8 @@
 #endif
 // https://datatracker.ietf.org/doc/html/rfc6762
 
+#define MDNS_TTL_SECONDS 120
+
 #include <string.h>
 #include <os_sys.h>
 #include <dns.h>
@@ -58,6 +60,52 @@ int mdns_check_our_name(const uint8_t *p)
     return 0;
 }
 
+#if defined(NETWORK_IPV4_SUPPORTED)
+int mdns_append_A_response(uint8_t *output, const uint8_t *name, int name_length, uint32_t ttl, ip4_address_t address)
+{
+	uint8_t *op = output;
+	memcpy(op, name, name_length);
+	op += name_length;
+	*op++ = (uint8_t)((DNS_RR_TYPE_A) >> 8);
+	*op++ = (uint8_t)(DNS_RR_TYPE_A);
+	*op++ = (uint8_t)((DNS_QCLASS_IN | MDNS_CASH_FLUSH) >> 8);
+	*op++ = (uint8_t)(DNS_QCLASS_IN | MDNS_CASH_FLUSH);
+	*op++ = (uint8_t)(ttl >> 24);
+	*op++ = (uint8_t)(ttl >> 16);
+	*op++ = (uint8_t)(ttl >> 8);
+	*op++ = (uint8_t)ttl;
+	*op++ = 0; // Address size MSB.
+	*op++ = 4; // Address size LSB.
+	*op++ = (uint8_t)(address >> 24);
+	*op++ = (uint8_t)(address >> 16);
+	*op++ = (uint8_t)(address >> 8);
+	*op++ = (uint8_t)(address);
+	return op - output;
+}
+#endif
+
+#if defined(NETWORK_IPV6_SUPPORTED)
+int mdns_append_AAAA_response(uint8_t *output, const uint8_t *name, int name_length, uint32_t ttl, const ip6_address_t *address)
+{
+	uint8_t *op = output;
+	memcpy(op, name, name_length);
+	op += name_length;
+	*op++ = (uint8_t)((DNS_RR_TYPE_AAAA) >> 8);
+	*op++ = (uint8_t)(DNS_RR_TYPE_AAAA);
+	*op++ = (uint8_t)((DNS_QCLASS_IN | MDNS_CASH_FLUSH) >> 8);
+	*op++ = (uint8_t)(DNS_QCLASS_IN | MDNS_CASH_FLUSH);
+	*op++ = (uint8_t)(ttl >> 24);
+	*op++ = (uint8_t)(ttl >> 16);
+	*op++ = (uint8_t)(ttl >> 8);
+	*op++ = (uint8_t)ttl;
+	*op++ = 0; // Address size MSB.
+	*op++ = 16; // Address size LSB.
+	memcpy(op, address, sizeof(ip6_address_t));
+	op += 16;
+	return op - output;
+}
+#endif
+
 int ProcessIncomingMulticastDNSResponse(network_packet_info_t *np, const dns_header_t *dh, int length, uint8_t *output, int output_length)
 {
 	uint16_t flags, qdcount, ancount;
@@ -67,6 +115,7 @@ int ProcessIncomingMulticastDNSResponse(network_packet_info_t *np, const dns_hea
 	const uint8_t *p;
 	const uint8_t *end;
 	const uint8_t *name;
+	int name_length;
 	uint16_t query_type, query_class;
 	uint16_t unicast_response_ok = MDNS_UNICAST_RESPONSE_DESIRED_BIT;
 	int is_match;
@@ -99,6 +148,7 @@ int ProcessIncomingMulticastDNSResponse(network_packet_info_t *np, const dns_hea
 		{
 			name = p;
 			p = dns_skip_name(p, end);
+			name_length = p - name;
 			query_type = (256 *p[0]) + p[1];
 			query_class = (256 *p[2]) + p[3];
 #if defined(MDNS_VERBOSE)
@@ -106,7 +156,7 @@ int ProcessIncomingMulticastDNSResponse(network_packet_info_t *np, const dns_hea
 #endif
 			if (DNS_QCLASS_IN == (MDNS_CLASS_MASK & query_class))
 			{
-				if ((DNS_RR_TYPE_A == query_type) || (DNS_RR_TYPE_AAAA == query_type))
+				if ((DNS_RR_TYPE_A == query_type) || (DNS_RR_TYPE_AAAA == query_type) || (DNS_RR_TYPE_ANY == query_type))
 				{
 					if (0 == rcount)
 					{
@@ -116,58 +166,26 @@ int ProcessIncomingMulticastDNSResponse(network_packet_info_t *np, const dns_hea
 					}
 
 #if defined(NETWORK_IPV4_SUPPORTED)
-					if ((DNS_RR_TYPE_A == query_type) && !np->is_ipv6)
+					if ((DNS_RR_TYPE_A == query_type) || (DNS_RR_TYPE_ANY == query_type))
 					{
-						memcpy(op, name, p - name);
-						op += (p - name);
-						*op++ = (uint8_t)((DNS_RR_TYPE_A) >> 8);
-						*op++ = (uint8_t)(DNS_RR_TYPE_A);
-						*op++ = (uint8_t)((DNS_QCLASS_IN | MDNS_CASH_FLUSH) >> 8);
-						*op++ = (uint8_t)(DNS_QCLASS_IN | MDNS_CASH_FLUSH);
-						*op++ = 0; // TTL
-						*op++ = 0; // TTL
-						*op++ = 0; // TTL
-						*op++ = 120; // TTL 120 seconds.
-						*op++ = 0; // Address size MSB.
-						*op++ = 4; // Address size LSB.
-						*op++ = (uint8_t)(np->net->net_my_ip_addr >> 24);
-						*op++ = (uint8_t)(np->net->net_my_ip_addr >> 16);
-						*op++ = (uint8_t)(np->net->net_my_ip_addr >> 8);
-						*op++ = (uint8_t)(np->net->net_my_ip_addr);
+						op += mdns_append_A_response(op, name, name_length, MDNS_TTL_SECONDS, np->net->net_my_ip_addr);
 						rcount += 1;
 						unicast_response_ok &= (MDNS_UNICAST_RESPONSE_DESIRED_BIT & query_class);
 					}
 #endif
 #if defined(NETWORK_IPV6_SUPPORTED)
-					if ((DNS_RR_TYPE_AAAA == query_type) && np->is_ipv6)
+					if ((DNS_RR_TYPE_AAAA == query_type) || (DNS_RR_TYPE_ANY == query_type))
 					{
-						memcpy(op, name, p - name);
-						op += (p - name);
-						*op++ = (uint8_t)((DNS_RR_TYPE_AAAA) >> 8);
-						*op++ = (uint8_t)(DNS_RR_TYPE_AAAA);
-						*op++ = (uint8_t)((DNS_QCLASS_IN | MDNS_CASH_FLUSH) >> 8);
-						*op++ = (uint8_t)(DNS_QCLASS_IN | MDNS_CASH_FLUSH);
-						*op++ = 0; // TTL
-						*op++ = 0; // TTL
-						*op++ = 0; // TTL
-						*op++ = 120; // TTL 120 seconds.
-						*op++ = 0; // Address size MSB.
-						*op++ = 16; // Address size LSB.
 #if !defined(IPV6_LINK_LOCAL_ONLY)
 						if (np->net->net_ipv6_gateway.is_valid && np->net->net_ipv6_gateway.ipv6_slaac_address_ready)
 						{
-							memcpy(op, &(np->net->net_ipv6_gateway.my_ipv6_slaac_address), sizeof(ip6_address_t));
-						}
-						else
-						{
-#endif
-							// No checks are performed for the link-local address validity.
-							// The assumption is that if we are here it must be working.
-							memcpy(op, &(np->net->net_my_link_local_ip6_address), sizeof(ip6_address_t));
-#if !defined(IPV6_LINK_LOCAL_ONLY)
+							op += mdns_append_AAAA_response(op, name, name_length, MDNS_TTL_SECONDS, &(np->net->net_ipv6_gateway.my_ipv6_slaac_address));
+							rcount += 1;
 						}
 #endif
-						op += 16;
+						// No checks are performed for the link-local address validity.
+						// The assumption is that if we are here it must be working.
+						op += mdns_append_AAAA_response(op, name, name_length, MDNS_TTL_SECONDS, &(np->net->net_my_link_local_ip6_address));
 						rcount += 1;
 						unicast_response_ok &= (MDNS_UNICAST_RESPONSE_DESIRED_BIT & query_class);
 					}
@@ -189,9 +207,12 @@ int ProcessIncomingMulticastDNSResponse(network_packet_info_t *np, const dns_hea
 		PUTS("\r\nResponse:\r\n");
 		HEXDUMP(output, op-output);
 #endif
+		// The default behavior when we return some output is to send it back to where the incoming packet came from.
+		// If we want a multicast response we need to patch some addresses so that the response is sent from our IP/MAC address
+		// to the appropriate multicast address instead.
 		if (!np->is_unicast)
 		{
-			if (NETWORK_MDNS_PORT != np->peer_port) // Some resolver that is not a full mDNS implementation.
+			if (NETWORK_MDNS_PORT != np->peer_port) // Question wasn't send from an mDNS port, don't broadcast the response.
 			{
 				// We must send a unicast answer.
 				unicast_response_ok = 1;

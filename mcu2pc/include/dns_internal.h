@@ -96,18 +96,24 @@ typedef struct dns_header dns_header_t;
 #define DNS_RCODE_NOT_IMPLEMENTED	 4		// Not Implemented -- Query type not supported.
 #define DNS_RCODE_REFUSED			 5		// Refused (server refused the opration for policy reasons).
 
+// https://datatracker.ietf.org/doc/html/rfc1035
 #define DNS_RR_TYPE_A		 1	// Host Address
 #define DNS_RR_TYPE_NS		 2	// An authoritative name server
 #define DNS_RR_TYPE_MD		 3	// Mail destination
 #define DNS_RR_TYPE_MF		 4	// Mail forwarder
 #define DNS_RR_TYPE_CNAME	 5	// CNAME
 #define DNS_RR_TYPE_SOA		 6	// Start of a zone of authority
+#define DNS_RR_TYPE_WKS		11	// Well-known service
+#define DNS_RR_TYPE_PTR		12	// Domain name pointer.
 #define DNS_RR_TYPE_MX		15	// Mail exchange
 #define DNS_RR_TYPE_TXT		16	// Text string
 
 #define DNS_RR_TYPE_AAAA	28	// Host Address (IPv6) https://datatracker.ietf.org/doc/html/rfc3596
 
+#define DNS_RR_TYPE_ANY	   255	// In queries it means request all records.
+
 #define DNS_QCLASS_IN		0x0001	// IN -- Internet.
+#define DNS_QCLASS_ANY		0x00ff
 
 #define DNS_COMPRESSED_NAME_POINTER_BITS_MASK 0xC0 // In the length byte it indicates that the field is a pointer.
 
