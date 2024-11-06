@@ -37,6 +37,7 @@
 #define MDNS_TTL_SECONDS 120
 
 #include <string.h>
+#include <ctype.h>
 #include <os_sys.h>
 #include <dns.h>
 #include <dns_internal.h>
@@ -46,7 +47,10 @@
 
 uint8_t local_hostname[64] = { 7, 's', 't', '_', 't', 'e', 's', 't' };
 const uint8_t dot_local_domain[7] = { 5, 'l', 'o', 'c', 'a', 'l', 0 };
+const uint8_t in_addr_arpa_domain[14] = { 7, 'i','n','-','a','d','d','r',4,'a','r','p','a', 0 };
+const uint8_t ip6_arpa_domain[10] = { 3, 'i','p','6',4,'a','r','p','a', 0 };
 
+#if 0
 // Returns non-zero if names match.
 int mdns_check_our_name(const uint8_t *p)
 {
@@ -59,6 +63,146 @@ int mdns_check_our_name(const uint8_t *p)
 	}
     return 0;
 }
+#else
+int mdns_check_our_name(const uint8_t *p)
+{
+	if (dns_are_labels_equal(p, local_hostname))
+	{
+		return dns_are_domains_equal(p + p[0] + 1, dot_local_domain);
+	}
+
+	return 0;
+}
+
+int dns_label_to_number(const uint8_t *p)
+{
+	uint8_t res = 0;
+	uint8_t d;
+	uint8_t length = *p++;
+	while(length--)
+	{
+		d = *p++;
+		if (!isdigit(d))
+		{
+			return -1;
+		}
+		res = (10 * res) + (d - '0');
+	}
+	return res;
+}
+
+int dns_label_to_hex_digit(const uint8_t *p)
+{
+	uint8_t length = *p++;
+	uint8_t c;
+
+	if (1 != length)
+	{
+		return -1;
+	}
+
+	c = *p++;
+
+	if (!isxdigit(c))
+	{
+		return -1;
+	}
+
+	return isdigit(c) ? c - '0' : 10 + (toupper(c) - 'A');
+}
+
+int mdns_check_our_address(network_interface_t *net, const uint8_t *p, const uint8_t *end)
+{
+	int i;
+	int d;
+#if defined(NETWORK_IPV6_SUPPORTED)
+	ip6_address_t addr6;
+#endif
+#if defined(NETWORK_IPV4_SUPPORTED)
+	ip4_address_t addr4 = 0;
+	if (dns_are_domains_equal(end - sizeof(in_addr_arpa_domain), in_addr_arpa_domain))
+	{
+#if defined(MDNS_VERBOSE)
+		PUTS("IN-ADDR.ARPA\r\n");
+		HEXDUMP(p, end - p);
+#endif
+		for (i = 0; i < 4; i++)
+		{
+			d = dns_label_to_number(p);
+			if (0 > d)
+			{
+				return 0;
+			}
+			addr4 = (addr4 >> 8) + (((uint32_t)d) << 24);
+			p = p + p[0] + 1;
+		}
+
+		if (p != (end - sizeof(in_addr_arpa_domain)))
+		{
+			return 0;
+		}
+
+		//PRINTF("IPv4 = %08x\r\n", addr4);
+		print_ip4_address(addr4, "mDNS is looking for");
+
+		if (addr4 == net->net_my_ip_addr)
+		{
+			return 1;
+		}
+		return 0;
+	}
+#endif
+
+#if defined(NETWORK_IPV6_SUPPORTED)
+	if (dns_are_domains_equal(end - sizeof(ip6_arpa_domain), ip6_arpa_domain))
+	{
+#if defined(MDNS_VERBOSE)
+		PUTS("IP6.ARPA\r\n");
+		HEXDUMP(p, end - p);
+#endif
+		for (i = 0; i < 16; i++)
+		{
+			d = dns_label_to_hex_digit(p);
+			if (0 > d)
+			{
+				return 0;
+			}
+			p = p + p[0] + 1;
+			addr6.bytes[15 - i] = (uint8_t)d;
+
+			d = dns_label_to_hex_digit(p);
+			if (0 > d)
+			{
+				return 0;
+			}
+			p = p + p[0] + 1;
+			addr6.bytes[15 - i] |= (((uint8_t)d) << 4);
+		}
+
+		if (p != (end - sizeof(ip6_arpa_domain)))
+		{
+			return 0;
+		}
+
+		print_any_ip_address((ip_address_t *)(&addr6), "mDNS is looking for");
+
+		if (ip6address_equal(&(net->net_my_link_local_ip6_address), &addr6))
+		{
+			return 1;
+		}
+#if !defined(IPV6_LINK_LOCAL_ONLY)
+		else if (net->net_ipv6_gateway.is_valid && net->net_ipv6_gateway.ipv6_slaac_address_ready)
+		{
+			return ip6address_equal(&(net->net_ipv6_gateway.my_ipv6_slaac_address), &addr6);
+		}
+#endif
+
+	}
+#endif
+
+	return 0;
+}
+#endif
 
 #if defined(NETWORK_IPV4_SUPPORTED)
 int mdns_append_A_response(uint8_t *output, const uint8_t *name, int name_length, uint32_t ttl, ip4_address_t address)
@@ -106,6 +250,28 @@ int mdns_append_AAAA_response(uint8_t *output, const uint8_t *name, int name_len
 }
 #endif
 
+int mdns_append_ptr_response_our_name(uint8_t *output, const uint8_t *name, int name_length, uint32_t ttl)
+{
+	uint8_t *op = output;
+	uint32_t data_length = local_hostname[0] + 1 + sizeof(dot_local_domain);
+	memcpy(op, name, name_length);
+	op += name_length;
+	*op++ = (uint8_t)((DNS_RR_TYPE_PTR) >> 8);
+	*op++ = (uint8_t)(DNS_RR_TYPE_PTR);
+	*op++ = (uint8_t)((DNS_QCLASS_IN) >> 8);
+	*op++ = (uint8_t)(DNS_QCLASS_IN);
+	*op++ = (uint8_t)(ttl >> 24);
+	*op++ = (uint8_t)(ttl >> 16);
+	*op++ = (uint8_t)(ttl >> 8);
+	*op++ = (uint8_t)ttl;
+	*op++ = (uint8_t)(data_length >> 8); // Size MSB.
+	*op++ = (uint8_t)data_length;		 // Size LSB.
+	memcpy(op, local_hostname, local_hostname[0] + 1);
+	memcpy(op + local_hostname[0] + 1, dot_local_domain, sizeof(dot_local_domain));
+	op += data_length;
+	return op - output;
+}
+
 int ProcessIncomingMulticastDNSResponse(network_packet_info_t *np, const dns_header_t *dh, int length, uint8_t *output, int output_length)
 {
 	uint16_t flags, qdcount, ancount;
@@ -142,66 +308,84 @@ int ProcessIncomingMulticastDNSResponse(network_packet_info_t *np, const dns_hea
 
 	for (i = 0; i < qdcount; i++) // Process queries.
 	{
-		is_match = mdns_check_our_name(p);
-
-		if (is_match)
+		if (p >= end)
 		{
-			name = p;
-			p = dns_skip_name(p, end);
-			name_length = p - name;
-			query_type = (256 *p[0]) + p[1];
-			query_class = (256 *p[2]) + p[3];
+			return -1;
+		}
+
+		name = p;
+		p = dns_skip_name(p, end);
+
+		if ((p + 4) > end)
+		{
+			return -1;
+		}
+
+		name_length = p - name;
+		query_type = (256 *p[0]) + p[1];
+		query_class = (256 *p[2]) + p[3];
+		p += 4;
+
 #if defined(MDNS_VERBOSE)
 			PRINTF("type = 0x%04x, class = 0x%04x\r\n", query_type, query_class);
 #endif
-			if (DNS_QCLASS_IN == (MDNS_CLASS_MASK & query_class))
-			{
-				if ((DNS_RR_TYPE_A == query_type) || (DNS_RR_TYPE_AAAA == query_type) || (DNS_RR_TYPE_ANY == query_type))
-				{
-					if (0 == rcount)
-					{
-						memset(oh, 0, sizeof(dns_header_t));
-						oh->id = dh->id;
-						oh->flags = htons((DNS_HEADER_QR | DNS_HEADER_AA));
-					}
 
+		if (DNS_QCLASS_IN != (MDNS_CLASS_MASK & query_class))
+		{
+			continue;
+		}
+
+		if ((DNS_RR_TYPE_A == query_type) || (DNS_RR_TYPE_AAAA == query_type) || (DNS_RR_TYPE_ANY == query_type))
+		{
+			is_match = mdns_check_our_name(name);
+
+			if (is_match)
+			{
 #if defined(NETWORK_IPV4_SUPPORTED)
-					if ((DNS_RR_TYPE_A == query_type) || (DNS_RR_TYPE_ANY == query_type))
-					{
-						op += mdns_append_A_response(op, name, name_length, MDNS_TTL_SECONDS, np->net->net_my_ip_addr);
-						rcount += 1;
-						unicast_response_ok &= (MDNS_UNICAST_RESPONSE_DESIRED_BIT & query_class);
-					}
+				if ((DNS_RR_TYPE_A == query_type) || (DNS_RR_TYPE_ANY == query_type))
+				{
+					op += mdns_append_A_response(op, name, name_length, MDNS_TTL_SECONDS, np->net->net_my_ip_addr);
+					rcount += 1;
+					unicast_response_ok &= (MDNS_UNICAST_RESPONSE_DESIRED_BIT & query_class);
+				}
 #endif
 #if defined(NETWORK_IPV6_SUPPORTED)
-					if ((DNS_RR_TYPE_AAAA == query_type) || (DNS_RR_TYPE_ANY == query_type))
-					{
+				if ((DNS_RR_TYPE_AAAA == query_type) || (DNS_RR_TYPE_ANY == query_type))
+				{
 #if !defined(IPV6_LINK_LOCAL_ONLY)
-						if (np->net->net_ipv6_gateway.is_valid && np->net->net_ipv6_gateway.ipv6_slaac_address_ready)
-						{
-							op += mdns_append_AAAA_response(op, name, name_length, MDNS_TTL_SECONDS, &(np->net->net_ipv6_gateway.my_ipv6_slaac_address));
-							rcount += 1;
-						}
-#endif
-						// No checks are performed for the link-local address validity.
-						// The assumption is that if we are here it must be working.
-						op += mdns_append_AAAA_response(op, name, name_length, MDNS_TTL_SECONDS, &(np->net->net_my_link_local_ip6_address));
+					if (np->net->net_ipv6_gateway.is_valid && np->net->net_ipv6_gateway.ipv6_slaac_address_ready)
+					{
+						op += mdns_append_AAAA_response(op, name, name_length, MDNS_TTL_SECONDS, &(np->net->net_ipv6_gateway.my_ipv6_slaac_address));
 						rcount += 1;
-						unicast_response_ok &= (MDNS_UNICAST_RESPONSE_DESIRED_BIT & query_class);
 					}
 #endif
+					// No checks are performed for the link-local address validity.
+					// The assumption is that if we are here it must be working.
+					op += mdns_append_AAAA_response(op, name, name_length, MDNS_TTL_SECONDS, &(np->net->net_my_link_local_ip6_address));
+					rcount += 1;
+					unicast_response_ok &= (MDNS_UNICAST_RESPONSE_DESIRED_BIT & query_class);
 				}
+#endif
 			}
 		}
-		else
+
+		if (DNS_RR_TYPE_PTR == query_type)
 		{
-			p = dns_skip_name(p, end);
+			if (mdns_check_our_address(np->net, name, name + name_length))
+			{
+				// PUTS("Answer PTR.\r\n");
+				op += mdns_append_ptr_response_our_name(op, name, name_length, MDNS_TTL_SECONDS);
+				rcount += 1;
+				unicast_response_ok &= (MDNS_UNICAST_RESPONSE_DESIRED_BIT & query_class);
+			}
 		}
-		p += 4;
 	}
 
 	if (0 != rcount)
 	{
+		memset(oh, 0, sizeof(dns_header_t));
+		oh->id = dh->id;
+		oh->flags = htons((DNS_HEADER_QR | DNS_HEADER_AA));
 		oh->ancount = htons(rcount);
 #if defined(MDNS_VERBOSE)
 		PUTS("\r\nResponse:\r\n");

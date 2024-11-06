@@ -654,45 +654,7 @@ int dns_retrieve_host_IPvX_address(ip_address_t *host_ip, int ipv6_addr, const c
 	}
 	return -1;
 }
-
 // ----------------------------------------------------------------------------------------------------------------------
-// Skip a name that is encoded as count + characters 'label'.
-//
-const uint8_t *dns_skip_name(const uint8_t *p, const uint8_t *end)
-{
-	uint8_t c;
-
-	if (p > end)
-	{
-		return p;
-	}
-
-	c = *p++;
-
-	if (DNS_COMPRESSED_NAME_POINTER_BITS_MASK == (DNS_COMPRESSED_NAME_POINTER_BITS_MASK & c))
-	{
-		// Name is a pointer.
-		return p + 1;
-	}
-
-	while(1)
-	{
-		if (0 == c)
-		{
-			return p;
-		}
-
-		p += c;
-
-		if (p > end)
-		{
-			return p;
-		}
-
-		c = *p++;
-	}
-}
-
 // Get the address information out and store it in the entry matching the id in the outstanding query list.
 //
 void dns_save_information_from_response(uint16_t id, const uint8_t *p, uint16_t byte_count, uint32_t ttl)

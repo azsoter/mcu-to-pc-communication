@@ -1,0 +1,110 @@
+/*
+* dns_common.c
+*
+*  Created on: Nov 01, 2024
+*      Author: Andras Zsoter andras.zsoter@aequorix.com
+*
+*      Copyright (c) Andras Zsoter 2024.
+*
+* Permission is hereby granted, free of charge, to any person obtaining a copy
+* of this software and associated documentation files (the "Software"), to deal
+* in the Software without restriction, including without limitation the rights
+* to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+* copies of the Software, and to permit persons to whom the Software is
+* furnished to do so, subject to the following conditions:
+*
+* The above copyright notice and this permission notice shall be included in
+* all copies or substantial portions of the Software.
+*
+* THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+* IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+* FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+* AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+* LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+* OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
+* THE SOFTWARE.
+*
+*/
+#include <network_config.h>
+
+#if defined(NETWORK_MDNS_SUPPORT) || defined(NETWORK_DNS_SUPPORT)
+#include <dns_internal.h>
+#include <string.h>
+
+// Skip a name that is encoded as a series of labels (count + characters).
+// DNS Labels are at most 63 characters long.
+//
+const uint8_t *dns_skip_name(const uint8_t *p, const uint8_t *end)
+{
+	uint8_t c;
+
+	if (p > end)
+	{
+		return p;
+	}
+
+	c = *p++;
+
+	if (DNS_COMPRESSED_NAME_POINTER_BITS_MASK == (DNS_COMPRESSED_NAME_POINTER_BITS_MASK & c))
+	{
+		// Name is a pointer.
+		return p + 1;
+	}
+
+	while(1)
+	{
+		if (0 == c)
+		{
+			return p;
+		}
+
+		p += c;
+
+		if (p > end)
+		{
+			return p;
+		}
+
+		c = *p++;
+	}
+}
+
+// Return zero if the labels don't match and non-zero if they match.
+int dns_are_labels_equal(const uint8_t *label1, const uint8_t *label2)
+{
+	if (label1[0] != label2[0]) // Labels of different length are not equal.
+	{
+		return 0;
+	}
+
+	if (0 == label1[0]) // Two empty (zero length) labels are equal.
+	{
+		return 1;
+	}
+
+	return (0 == strncasecmp((const char *)(label1 + 1), (const char *)(label2 + 1), label1[0]));
+}
+
+// Check if two domains are the same.
+// Return non-zero if they are equal and zero if they are not the same.
+//
+int dns_are_domains_equal(const uint8_t *d1, const uint8_t *d2)
+{
+	while (1)
+	{
+		if ((0 == *d1) && (0 == *d2))
+		{
+			return 1;
+		}
+
+		if (!dns_are_labels_equal(d1, d2))
+		{
+			return 0;
+		}
+
+		d1 += d1[0] + 1;
+		d2 += d2[0] + 1;
+	}
+
+}
+#endif

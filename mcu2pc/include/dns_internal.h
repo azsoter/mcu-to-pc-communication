@@ -63,6 +63,9 @@ struct dns_hostname_query_record
 };
 typedef struct dns_hostname_query_record dns_hostname_query_record_t;
 
+#endif
+
+#if defined(NETWORK_MDNS_SUPPORT) || defined(NETWORK_DNS_SUPPORT)
 // https://datatracker.ietf.org/doc/html/rfc883
 //
 struct dns_header
@@ -117,10 +120,10 @@ typedef struct dns_header dns_header_t;
 
 #define DNS_COMPRESSED_NAME_POINTER_BITS_MASK 0xC0 // In the length byte it indicates that the field is a pointer.
 
-extern uint16_t dns_client_port;
-extern int ProcessIncomingDNSResponse(network_packet_info_t *np, const dns_header_t *dh, int length, uint8_t *output, int output_length);
-
 extern const uint8_t *dns_skip_name(const uint8_t *p, const uint8_t *end);
+extern int dns_are_labels_equal(const uint8_t *label1, const uint8_t *label2);
+extern int dns_are_domains_equal(const uint8_t *d1, const uint8_t *d2);
+#endif
 
 #if defined(NETWORK_MDNS_SUPPORT)
 #define NETWORK_MDNS_PORT 5353
@@ -132,6 +135,9 @@ extern const uint8_t *dns_skip_name(const uint8_t *p, const uint8_t *end);
 extern int ProcessIncomingMulticastDNSResponse(network_packet_info_t *np, const dns_header_t *dh, int length, uint8_t *output, int output_length);
 #endif
 
+#if defined(NETWORK_DNS_SUPPORT)
+extern uint16_t dns_client_port;
+extern int ProcessIncomingDNSResponse(network_packet_info_t *np, const dns_header_t *dh, int length, uint8_t *output, int output_length);
 #endif
 
 #ifdef __cplusplus
