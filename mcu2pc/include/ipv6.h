@@ -98,6 +98,7 @@ extern void make_solicited_mode_multicast_address(ip6_address_t *solicited_node_
 extern void lock_ipv6_router_config(void);
 extern void unlock_ipv6_router_config(void);
 extern void ipv6_router_reset(ipv6_router_information_t *router);
+extern int is_ip6_address_ours(const network_interface_t *net, const ip6_address_t *address);
 extern int ipv6_init(void);
 extern int ipv6_init_interface(network_interface_t *net);
 extern void adjust_ipv6_sender_address(network_packet_info_t *np);

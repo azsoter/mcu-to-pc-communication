@@ -484,6 +484,11 @@ uint16_t network_MDDS4(network_interface_t *net)
 	return net->net_mtu - net->net_ip4_header_size;
 }
 // ---------------------------------------------------------------------
+int is_ip4_address_ours(const network_interface_t *net, ip4_address_t address)
+{
+	return (net->net_is_ready) && (address == net->net_my_ip_addr);
+}
+// ---------------------------------------------------------------------
 int ipv4_init_interface(network_interface_t *net)
 {
 	OS_SYS_ASSERT(0 != net);

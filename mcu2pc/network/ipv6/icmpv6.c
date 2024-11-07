@@ -154,7 +154,10 @@ int send_ipv6_request_for_hw_address(network_interface_t *net, const ip_address_
 	make_solicited_mode_multicast_address(&(npi.peer_ip), ip);
 
 #if defined(NETWORK_ETHERNET_SUPPORTED)
-	ipv6_fill_multicast_mac_address(&(npi.peer_ip), npi.peer_mac.bytes);
+	if (NetIF_Ethernet == net->interface_type)
+	{
+		ipv6_fill_multicast_mac_address(&(npi.peer_ip), npi.peer_mac.bytes);
+	}
 #endif
 
 	mb = GetPooledBuffer(OS_SYS_TIMEOUT_FOREVER);
@@ -247,8 +250,11 @@ int send_icmpv6_router_solicitation(network_interface_t *net)
 	npi.our_ip = net->net_my_link_local_ip6_address;
 	npi.peer_ip = ipv6_all_routers_ll;
 #if defined(NETWORK_ETHERNET_SUPPORTED)
-	// Target is the all routers multicast IPv6 address, this is the matching MAC address.
-	ipv6_fill_multicast_mac_address(&ipv6_all_routers_ll, npi.peer_mac.bytes);
+	if (NetIF_Ethernet == net->interface_type)
+	{
+		// Target is the all routers multicast IPv6 address, this is the matching MAC address.
+		ipv6_fill_multicast_mac_address(&ipv6_all_routers_ll, npi.peer_mac.bytes);
+	}
 #endif
 	mb = GetPooledBuffer(OS_SYS_TIMEOUT_FOREVER);
 	len = create_icmpv6_router_solicitation(&npi, mb->buffer);
@@ -355,8 +361,11 @@ int send_icmpv6_mld_report(network_interface_t *net, int version)
 	if (1 == version)
 	{
 #if defined(NETWORK_ETHERNET_SUPPORTED)
-		make_solicited_mode_multicast_address(&(npi.peer_ip), &(npi.our_ip));
-		ipv6_fill_multicast_mac_address(&(npi.peer_ip), npi.peer_mac.bytes);
+		if (NetIF_Ethernet == net->interface_type)
+		{
+			make_solicited_mode_multicast_address(&(npi.peer_ip), &(npi.our_ip));
+			ipv6_fill_multicast_mac_address(&(npi.peer_ip), npi.peer_mac.bytes);
+		}
 #endif
 		len = create_icmpv6_mld_report(&npi, (icmpv6_mld_t *)(mb->buffer + net->net_hw_header_size + net->net_ip6_header_size + sizeof(ip6_options_header_t)));
 	}
@@ -364,7 +373,10 @@ int send_icmpv6_mld_report(network_interface_t *net, int version)
 	{
 		npi.peer_ip = ipv6_mld_v2_reports;
 #if defined(NETWORK_ETHERNET_SUPPORTED)
-		ipv6_fill_multicast_mac_address(&(npi.peer_ip), npi.peer_mac.bytes);
+		if (NetIF_Ethernet == net->interface_type)
+		{
+			ipv6_fill_multicast_mac_address(&(npi.peer_ip), npi.peer_mac.bytes);
+		}
 #endif
 		len = create_icmpv6_mld_v2_report(&npi, (icmpv6_mld_v2_t *)(mb->buffer + net->net_hw_header_size + net->net_ip6_header_size + sizeof(ip6_options_header_t)));
 
@@ -699,7 +711,10 @@ int process_icmpv6(network_packet_info_t *np, icmpv6_header_t *header, int lengt
 				{
 					np->peer_ip = ipv6_all_nodes_ll;
 #if defined(NETWORK_ETHERNET_SUPPORTED)
-					ipv6_fill_multicast_mac_address(&ipv6_all_nodes_ll, np->peer_mac.bytes);
+					if (NetIF_Ethernet == net->interface_type)
+					{
+						ipv6_fill_multicast_mac_address(&ipv6_all_nodes_ll, np->peer_mac.bytes);
+					}
 #endif
 				}
 

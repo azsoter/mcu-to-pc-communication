@@ -34,10 +34,7 @@
 #endif
 // https://datatracker.ietf.org/doc/html/rfc6762
 
-#define MDNS_TTL_SECONDS 120
-
 #include <string.h>
-#include <ctype.h>
 #include <os_sys.h>
 #include <dns.h>
 #include <dns_internal.h>
@@ -45,7 +42,12 @@
 
 // #define MDNS_VERBOSE 1
 
-uint8_t local_hostname[64] = { 7, 's', 't', '_', 't', 'e', 's', 't' };
+#define MDNS_TTL_SECONDS 120
+#if !defined(NETWORK_OUR_HOSTNAME)
+#define NETWORK_OUR_HOSTNAME { 0 }
+#endif
+
+uint8_t local_hostname[64] = NETWORK_OUR_HOSTNAME;
 const uint8_t dot_local_domain[7] = { 5, 'l', 'o', 'c', 'a', 'l', 0 };
 const uint8_t in_addr_arpa_domain[14] = { 7, 'i','n','-','a','d','d','r',4,'a','r','p','a', 0 };
 const uint8_t ip6_arpa_domain[10] = { 3, 'i','p','6',4,'a','r','p','a', 0 };
@@ -66,49 +68,17 @@ int mdns_check_our_name(const uint8_t *p)
 #else
 int mdns_check_our_name(const uint8_t *p)
 {
+	if (0 == local_hostname[0])	// Our name is not set, so it cannot match.
+	{
+		return 0;
+	}
+
 	if (dns_are_labels_equal(p, local_hostname))
 	{
 		return dns_are_domains_equal(p + p[0] + 1, dot_local_domain);
 	}
 
 	return 0;
-}
-
-int dns_label_to_number(const uint8_t *p)
-{
-	uint8_t res = 0;
-	uint8_t d;
-	uint8_t length = *p++;
-	while(length--)
-	{
-		d = *p++;
-		if (!isdigit(d))
-		{
-			return -1;
-		}
-		res = (10 * res) + (d - '0');
-	}
-	return res;
-}
-
-int dns_label_to_hex_digit(const uint8_t *p)
-{
-	uint8_t length = *p++;
-	uint8_t c;
-
-	if (1 != length)
-	{
-		return -1;
-	}
-
-	c = *p++;
-
-	if (!isxdigit(c))
-	{
-		return -1;
-	}
-
-	return isdigit(c) ? c - '0' : 10 + (toupper(c) - 'A');
 }
 
 int mdns_check_our_address(network_interface_t *net, const uint8_t *p, const uint8_t *end)
@@ -144,8 +114,11 @@ int mdns_check_our_address(network_interface_t *net, const uint8_t *p, const uin
 
 		//PRINTF("IPv4 = %08x\r\n", addr4);
 		print_ip4_address(addr4, "mDNS is looking for");
-
+#if 0
 		if (addr4 == net->net_my_ip_addr)
+#else
+		if (is_ip4_address_ours(net, addr4))
+#endif
 		{
 			return 1;
 		}
@@ -185,7 +158,7 @@ int mdns_check_our_address(network_interface_t *net, const uint8_t *p, const uin
 		}
 
 		print_any_ip_address((ip_address_t *)(&addr6), "mDNS is looking for");
-
+#if 0
 		if (ip6address_equal(&(net->net_my_link_local_ip6_address), &addr6))
 		{
 			return 1;
@@ -196,7 +169,9 @@ int mdns_check_our_address(network_interface_t *net, const uint8_t *p, const uin
 			return ip6address_equal(&(net->net_ipv6_gateway.my_ipv6_slaac_address), &addr6);
 		}
 #endif
-
+#else
+	return is_ip6_address_ours(net, &addr6);
+#endif
 	}
 #endif
 
@@ -253,7 +228,14 @@ int mdns_append_AAAA_response(uint8_t *output, const uint8_t *name, int name_len
 int mdns_append_ptr_response_our_name(uint8_t *output, const uint8_t *name, int name_length, uint32_t ttl)
 {
 	uint8_t *op = output;
-	uint32_t data_length = local_hostname[0] + 1 + sizeof(dot_local_domain);
+	uint32_t data_length;
+
+	if (0 == local_hostname[0])	// Our name is not set, don't send it.
+	{
+		return 0;
+	}
+
+	data_length = local_hostname[0] + 1 + sizeof(dot_local_domain);
 	memcpy(op, name, name_length);
 	op += name_length;
 	*op++ = (uint8_t)((DNS_RR_TYPE_PTR) >> 8);
@@ -282,6 +264,7 @@ int ProcessIncomingMulticastDNSResponse(network_packet_info_t *np, const dns_hea
 	const uint8_t *end;
 	const uint8_t *name;
 	int name_length;
+	int len;
 	uint16_t query_type, query_class;
 	uint16_t unicast_response_ok = MDNS_UNICAST_RESPONSE_DESIRED_BIT;
 	int is_match;
@@ -374,9 +357,13 @@ int ProcessIncomingMulticastDNSResponse(network_packet_info_t *np, const dns_hea
 			if (mdns_check_our_address(np->net, name, name + name_length))
 			{
 				// PUTS("Answer PTR.\r\n");
-				op += mdns_append_ptr_response_our_name(op, name, name_length, MDNS_TTL_SECONDS);
-				rcount += 1;
-				unicast_response_ok &= (MDNS_UNICAST_RESPONSE_DESIRED_BIT & query_class);
+				len = mdns_append_ptr_response_our_name(op, name, name_length, MDNS_TTL_SECONDS);
+				if (0 != len)
+				{
+					op += len;
+					rcount += 1;
+					unicast_response_ok &= (MDNS_UNICAST_RESPONSE_DESIRED_BIT & query_class);
+				}
 			}
 		}
 	}
@@ -405,10 +392,13 @@ int ProcessIncomingMulticastDNSResponse(network_packet_info_t *np, const dns_hea
 			if (np->is_ipv6 && (0 == unicast_response_ok))
 			{
 				np->peer_ip = np->our_ip;	// This will cause the response to be sent to the same broadcast address that was used to reach us.
-				ipv6_fill_multicast_mac_address(&(np->peer_ip), np->peer_mac.bytes);
-
+#if defined(NETWORK_ETHERNET_SUPPORTED)
+				if (NetIF_Ethernet == np->net->interface_type)
+				{
+					ipv6_fill_multicast_mac_address(&(np->peer_ip), np->peer_mac.bytes);
+				}
+#endif
 				// Our IP address will be set automatically before sending a response.
-				// np->our_ip = np->net->net_ipv6_gateway.my_ipv6_slaac_address;
 			}
 
 #endif
@@ -418,17 +408,27 @@ int ProcessIncomingMulticastDNSResponse(network_packet_info_t *np, const dns_hea
 				if (0 == unicast_response_ok)
 				{
 					SET_IPv4_Addr(np->peer_ip, MDNS_IPV4_ADDRESS);
-					np->peer_mac.bytes[0] = 0x01; // IPv4 multicast.
-					np->peer_mac.bytes[1] = 0x00;
-					np->peer_mac.bytes[2] = 0x5e;
-					np->peer_mac.bytes[3] = (uint8_t)((MDNS_IPV4_ADDRESS) >> 16);
-					np->peer_mac.bytes[4] = (uint8_t)((MDNS_IPV4_ADDRESS) >> 8);
-					np->peer_mac.bytes[5] = (uint8_t)(MDNS_IPV4_ADDRESS);
+#if defined(NETWORK_ETHERNET_SUPPORTED)
+					if (NetIF_Ethernet == np->net->interface_type)
+					{
+						np->peer_mac.bytes[0] = 0x01; // IPv4 multicast.
+						np->peer_mac.bytes[1] = 0x00;
+						np->peer_mac.bytes[2] = 0x5e;
+						np->peer_mac.bytes[3] = (uint8_t)((MDNS_IPV4_ADDRESS) >> 16);
+						np->peer_mac.bytes[4] = (uint8_t)((MDNS_IPV4_ADDRESS) >> 8);
+						np->peer_mac.bytes[5] = (uint8_t)(MDNS_IPV4_ADDRESS);
+					}
+#endif
 				}
 				SET_IPv4_Addr(np->our_ip, np->net->net_my_ip_addr);
 			}
 #endif
-			np->our_mac = np->net->net_my_hw_addr;
+#if defined(NETWORK_ETHERNET_SUPPORTED)
+			if (NetIF_Ethernet == np->net->interface_type)
+			{
+				np->our_mac = np->net->net_my_hw_addr;
+			}
+#endif
 		}
 		return op - output;
 	}

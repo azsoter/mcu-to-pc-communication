@@ -905,6 +905,20 @@ uint16_t network_MDDS6(network_interface_t *net)
 	return net->net_mtu - net->net_ip6_header_size;
 }
 // --------------------------------------------------------------------------------------------------------------
+int is_ip6_address_ours(const network_interface_t *net, const ip6_address_t *address)
+{
+	if (net->net_is_ipv6_ready && ip6address_equal(&(net->net_my_link_local_ip6_address), address))
+	{
+		return 1;
+	}
+#if !defined(IPV6_LINK_LOCAL_ONLY)
+	else if (net->net_ipv6_gateway.is_valid && net->net_ipv6_gateway.ipv6_slaac_address_ready)
+	{
+		return ip6address_equal(&(net->net_ipv6_gateway.my_ipv6_slaac_address), address);
+	}
+#endif
+}
+// --------------------------------------------------------------------------------------------------------------
 // Initialize data for the IPv6 machinery.
 int ipv6_init_interface(network_interface_t *net)
 {

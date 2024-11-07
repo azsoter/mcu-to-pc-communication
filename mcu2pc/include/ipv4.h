@@ -41,6 +41,7 @@ extern int create_ip4_header(const network_packet_info_t *np, struct ip4_header 
 extern int process_arp(network_packet_info_t *np, struct etharp_header *header, int length, uint8_t *output, int output_length);
 extern int process_ipv4(network_packet_info_t *np, struct ip4_header *header, int length, uint8_t *output, int output_length);
 extern void print_arp_packet(struct etharp_header *header);
+extern int is_ip4_address_ours(const network_interface_t *net, ip4_address_t address);
 extern int ipv4_init(void);
 extern int ipv4_init_interface(network_interface_t *net);
 

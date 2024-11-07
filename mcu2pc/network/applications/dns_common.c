@@ -28,8 +28,9 @@
 #include <network_config.h>
 
 #if defined(NETWORK_MDNS_SUPPORT) || defined(NETWORK_DNS_SUPPORT)
-#include <dns_internal.h>
 #include <string.h>
+#include <ctype.h>
+#include <dns_internal.h>
 
 // Skip a name that is encoded as a series of labels (count + characters).
 // DNS Labels are at most 63 characters long.
@@ -105,6 +106,48 @@ int dns_are_domains_equal(const uint8_t *d1, const uint8_t *d2)
 		d1 += d1[0] + 1;
 		d2 += d2[0] + 1;
 	}
+}
 
+// Convert a label into a number. Label is assumed to be a decimal number representing a byte.
+// Return the resulting number or -1 is there was an error (e.g. a character inside the label is not a digit).
+//
+int dns_label_to_number(const uint8_t *p)
+{
+	uint8_t res = 0;
+	uint8_t d;
+	uint8_t length = *p++;
+	while(length--)
+	{
+		d = *p++;
+		if (!isdigit(d))
+		{
+			return -1;
+		}
+		res = (10 * res) + (d - '0');
+	}
+	return res;
+}
+
+// Convert a label containing one hex digit into a number.
+// Return the resulting number or -1 is there was an error (e.g. a character inside the label is not a digit).
+//
+int dns_label_to_hex_digit(const uint8_t *p)
+{
+	uint8_t length = *p++;
+	uint8_t c;
+
+	if (1 != length)
+	{
+		return -1;
+	}
+
+	c = *p++;
+
+	if (!isxdigit(c))
+	{
+		return -1;
+	}
+
+	return isdigit(c) ? c - '0' : 10 + (toupper(c) - 'A');
 }
 #endif

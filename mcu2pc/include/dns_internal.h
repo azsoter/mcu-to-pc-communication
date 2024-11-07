@@ -123,6 +123,8 @@ typedef struct dns_header dns_header_t;
 extern const uint8_t *dns_skip_name(const uint8_t *p, const uint8_t *end);
 extern int dns_are_labels_equal(const uint8_t *label1, const uint8_t *label2);
 extern int dns_are_domains_equal(const uint8_t *d1, const uint8_t *d2);
+extern int dns_label_to_number(const uint8_t *p);
+extern int dns_label_to_hex_digit(const uint8_t *p);
 #endif
 
 #if defined(NETWORK_MDNS_SUPPORT)
