@@ -56,6 +56,10 @@ const uint8_t dot_local_domain[7] = { 5, 'l', 'o', 'c', 'a', 'l', 0 };
 const uint8_t in_addr_arpa_domain[14] = { 7, 'i','n','-','a','d','d','r',4,'a','r','p','a', 0 };
 const uint8_t ip6_arpa_domain[10] = { 3, 'i','p','6',4,'a','r','p','a', 0 };
 
+int mdns_ok_to_respond(const network_interface_t *net)
+{
+	return (0 != local_hostname[0]) && (net->net_mds_probing_done && !net->net_local_hostname_duplicate);
+}
 #if 0
 // Returns non-zero if names match.
 int mdns_check_our_name(const uint8_t *p)
@@ -84,7 +88,7 @@ int mdns_check_our_name(const uint8_t *p)
 
 	return 0;
 }
-
+#endif
 // Textual address check for reverse lookups, e.g. 192.168.0.1 as 1.0.168.192.in-addr.arpa.
 //
 int mdns_check_our_address(const network_interface_t *net, const uint8_t *p, const uint8_t *end)
@@ -168,7 +172,6 @@ int mdns_check_our_address(const network_interface_t *net, const uint8_t *p, con
 
 	return 0;
 }
-#endif
 
 #if defined(NETWORK_IPV6_SUPPORTED)
 int mdns_is_AAAA_ours(const network_interface_t *net, const uint8_t *p)
@@ -596,7 +599,10 @@ int ProcessIncomingMulticastDnsMessage(network_packet_info_t *np, const dns_head
 	{
 		if (0 != qdcount)
 		{
-			return ProcessMDnsQuery(np, dh, length, output, output_length);
+			if (mdns_ok_to_respond(np->net))
+			{
+				return ProcessMDnsQuery(np, dh, length, output, output_length);
+			}
 		}
 	}
 
@@ -722,6 +728,7 @@ int mdns_transmit_request(network_packet_info_t *np, buffer_header_t *mb)
 {
 	int res;
 	add_all_headers_for_udp(mb->buffer, np, mb->data_length - np->payload_offset);
+	HEXDUMP(mb->buffer, mb->data_length);
 	res = NetInterface_Transmit_Buffer(np, mb, ETHERNET_BUFFER_FULL_RETRIES);
 	return res;
 }
@@ -729,6 +736,8 @@ int mdns_transmit_request(network_packet_info_t *np, buffer_header_t *mb)
 int mdns_send_probe_for_our_name(network_interface_t *net)
 {
 	int res;
+	int r4 = -1;
+	int r6 = -1;
 	buffer_header_t *mb;
 	network_packet_info_t np;
 
@@ -746,8 +755,7 @@ int mdns_send_probe_for_our_name(network_interface_t *net)
 		return -1;
 	}
 
-	res = mdns_transmit_request(&np, mb);
-	return res;
+	r4 = mdns_transmit_request(&np, mb);
 #endif
 
 #if defined(NETWORK_IPV6_SUPPORTED)
@@ -764,14 +772,39 @@ int mdns_send_probe_for_our_name(network_interface_t *net)
 		return -1;
 	}
 
-	res = mdns_transmit_request(&np, mb);
-	return res;
+	r6 = mdns_transmit_request(&np, mb);
 #endif
 
-	return -1;
+	return ((0 <= r4) || (0 <= r6)) ? 0 : -1;
 }
+
 void mdns_network_interface_down(network_interface_t *net)
 {
 	net->net_local_hostname_duplicate = 0;
+	net->net_mdns_probing_countdown = 0;
+	net->net_mds_probing_done = 0;
+}
+
+void mdns_network_interface_event(network_interface_t *net)
+{
+	net->net_mdns_probing_countdown = 3;
+	net->net_mds_probing_done = 0;
+}
+
+void mdns_periodic(network_interface_t *net)
+{
+	if (0 == net->net_local_hostname_duplicate)
+	{
+		if (0 != net->net_mdns_probing_countdown)
+		{
+			if (0 <= mdns_send_probe_for_our_name(net))
+			{
+				if (-- (net->net_mdns_probing_countdown))
+				{
+					net->net_mds_probing_done = 1;
+				}
+			}
+		}
+	}
 }
 #endif

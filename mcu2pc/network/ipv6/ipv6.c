@@ -44,6 +44,10 @@
 #include <arp_tables.h>
 #include <ppp.h>
 
+#if defined(NETWORK_MDNS_SUPPORT)
+#include <dns_internal.h>
+#endif
+
 #if defined(NETWORK_IPV6_SUPPORTED)
 
 const uint8_t solicited_node_multicast_prefix[13] = { 0xFF, 0x02, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x01, 0xFF };
@@ -742,6 +746,9 @@ void ipv6_pediodic_ll(network_interface_t *net)
 			net->net_is_ipv6_ready = 1;
 			net->net_ipv6_mld_request = 1;
 			net->net_ipv6_gateway.state_changed = 1;
+#if defined(NETWORK_MDNS_SUPPORT)
+			mdns_network_interface_event(net);
+#endif
 			PUTS("IPv6 Link Local Address is ready.\r\n");
 			print_ip6_address(&net->net_my_link_local_ip6_address, "My IPv6 link local");
 		}
@@ -850,6 +857,9 @@ void ipv6_periodic_slaac(network_interface_t *net)
 #if defined(ANNOUNCE_SLAAC_ADDRESS)
 			announce_our_ipv6_address(net, 1);
 #endif
+#if defined(NETWORK_MDNS_SUPPORT)
+			mdns_network_interface_event(net);
+#endif
 		}
 	}
 }
@@ -917,6 +927,7 @@ int is_ip6_address_ours(const network_interface_t *net, const ip6_address_t *add
 		return ip6address_equal(&(net->net_ipv6_gateway.my_ipv6_slaac_address), address);
 	}
 #endif
+	return 0;
 }
 // --------------------------------------------------------------------------------------------------------------
 // Initialize data for the IPv6 machinery.

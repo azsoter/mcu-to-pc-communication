@@ -274,6 +274,8 @@ struct network_interface
 	enum network_interface_type interface_type;
 #if defined(NETWORK_MDNS_SUPPORT)
 	uint8_t					net_local_hostname_duplicate;	// mDNS thinks our local name is already in use, disable mDNS services.
+	uint8_t					net_mdns_probing_countdown;		// Outstanding mDNS probes.
+	uint8_t					net_mds_probing_done;			// mDNS probing has finished.
 #endif
 };
 typedef struct network_interface network_interface_t;
