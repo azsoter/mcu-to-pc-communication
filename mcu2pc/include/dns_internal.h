@@ -134,7 +134,8 @@ extern int dns_label_to_hex_digit(const uint8_t *p);
 #define MDNS_CASH_FLUSH 0x8000
 #define MDNS_CLASS_MASK 0x7FFF
 
-extern int ProcessIncomingMulticastDNSResponse(network_packet_info_t *np, const dns_header_t *dh, int length, uint8_t *output, int output_length);
+extern int ProcessIncomingMulticastDnsMessage(network_packet_info_t *np, const dns_header_t *dh, int length, uint8_t *output, int output_length);
+extern void mdns_network_interface_down(network_interface_t *net);
 #endif
 
 #if defined(NETWORK_DNS_SUPPORT)

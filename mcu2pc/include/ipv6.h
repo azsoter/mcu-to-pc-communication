@@ -82,7 +82,9 @@ extern const uint8_t solicited_node_multicast_prefix[13];
 extern const ip6_address_t ipv6_all_nodes_ll;
 extern const ip6_address_t ipv6_all_routers_ll;
 extern const ip6_address_t ipv6_mld_v2_reports;
-
+#if defined(NETWORK_MDNS_SUPPORT)
+extern const ip6_address_t ipv6_mdns_ll;
+#endif
 extern int process_ipv6(network_packet_info_t *np, ip6_header_t *header, int length, uint8_t *output, int output_length);
 extern int create_ip6_header_with_parameters(const network_packet_info_t *np, ip6_header_t *oh, int payload_length, uint8_t hop_limit);
 extern int create_ip6_header(const network_packet_info_t *np, ip6_header_t *oh, int payload_length);

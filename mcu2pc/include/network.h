@@ -272,6 +272,9 @@ struct network_interface
 	int8_t					net_is_ready;			// Ready to use.
 	uint8_t					net_offload_checksum;	// Bitmap of what checksums are done in hardware.
 	enum network_interface_type interface_type;
+#if defined(NETWORK_MDNS_SUPPORT)
+	uint8_t					net_local_hostname_duplicate;	// mDNS thinks our local name is already in use, disable mDNS services.
+#endif
 };
 typedef struct network_interface network_interface_t;
 // --------------------------------------------------------

@@ -217,6 +217,17 @@ int fill_in_destination_hardware_address_ipv4(network_packet_info_t *np, uint32_
 		return 0;
 	}
 
+	if (0xE0000000 == (0xF0000000 & destination_ip)) // IPv4 multicast addresses start with 1110b.
+	{
+		np->peer_mac.bytes[0] = 0x01; // Build the corresponding multicast MAC address.
+		np->peer_mac.bytes[1] = 0x00;
+		np->peer_mac.bytes[2] = 0x5e;
+		np->peer_mac.bytes[3] = (uint8_t)((destination_ip) >> 16);
+		np->peer_mac.bytes[4] = (uint8_t)((destination_ip) >> 8);
+		np->peer_mac.bytes[5] = (uint8_t)(destination_ip);
+		return 0;
+	}
+
 	if ((IPv4_Addr(np->our_ip) & net->net_netmask) != (destination_ip & net->net_netmask))
 	{
 		// The destination IP is not on the local network, send stuff to the gateway instead.

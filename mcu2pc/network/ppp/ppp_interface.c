@@ -33,6 +33,10 @@
 
 #include <string.h>
 
+#if defined(NETWORK_DNS_SUPPORT)
+#include <dns_internal.h>
+#endif
+
  void PPPInterfaceInit(network_interface_t *net)
 {
  	memset(net, 0, sizeof(network_interface_t));
@@ -82,7 +86,7 @@
 		net->net_is_ipv6_initialized = 0;
 
 #if defined(NETWORK_DNS_SUPPORT)
-				dns_remove_dependents(net, 1);
+		dns_remove_dependents(net, 1);
 #endif // NETWORK_DNS_SUPPORT
 #endif // NETWORK_IPV6_SUPPORTED
 
@@ -91,5 +95,9 @@
 		net->net_is_configured = 0;
 
 		net->net_mtu = NETWORK_DEFAULT_MTU;
+
+#if defined(NETWORK_MDNS_SUPPORT)
+		mdns_network_interface_down(net);
+#endif
  }
 #endif /* NETWORK_PPP_SUPPORTED */

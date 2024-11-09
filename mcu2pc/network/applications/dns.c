@@ -400,7 +400,7 @@ int send_dns_hostname_resolution_request(const ip_address_t *dns_ip,  uint16_t i
 
 	if (IP_EQ((*dns_ip), IP_ADDRESS_ZERO))
 	{
-			return -1; // DNS server IP is undefined.
+		return -1; // DNS server IP is undefined.
 	}
 
 	np.peer_ip = *dns_ip;
@@ -422,7 +422,7 @@ int send_dns_hostname_resolution_request(const ip_address_t *dns_ip,  uint16_t i
 
 	if (0 == mb)
 	{
-		return -1; // Could not grab a buffer to create the log message.
+		return -1; // Could not grab a buffer.
 	}
 
 	mb->data = mb->buffer;
