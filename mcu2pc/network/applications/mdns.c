@@ -175,8 +175,11 @@ int mdns_is_AAAA_ours(const network_interface_t *net, const uint8_t *p)
 int mdns_append_A_response(uint8_t *output, const uint8_t *name, int name_length, uint32_t ttl, ip4_address_t address)
 {
 	uint8_t *op = output;
-	memcpy(op, name, name_length);
-	op += name_length;
+	if (0 != name_length)	// name_length==0 means the name has been appended already.
+	{
+		memcpy(op, name, name_length);
+		op += name_length;
+	}
 	*op++ = (uint8_t)((DNS_RR_TYPE_A) >> 8);
 	*op++ = (uint8_t)(DNS_RR_TYPE_A);
 	*op++ = (uint8_t)((DNS_QCLASS_IN | MDNS_CASH_FLUSH) >> 8);
@@ -199,8 +202,11 @@ int mdns_append_A_response(uint8_t *output, const uint8_t *name, int name_length
 int mdns_append_AAAA_response(uint8_t *output, const uint8_t *name, int name_length, uint32_t ttl, const ip6_address_t *address)
 {
 	uint8_t *op = output;
-	memcpy(op, name, name_length);
-	op += name_length;
+	if (0 != name_length)	// name_length==0 means the name has been appended already.
+	{
+		memcpy(op, name, name_length);
+		op += name_length;
+	}
 	*op++ = (uint8_t)((DNS_RR_TYPE_AAAA) >> 8);
 	*op++ = (uint8_t)(DNS_RR_TYPE_AAAA);
 	*op++ = (uint8_t)((DNS_QCLASS_IN | MDNS_CASH_FLUSH) >> 8);
@@ -598,54 +604,7 @@ int ProcessIncomingMulticastDnsMessage(network_packet_info_t *np, const dns_head
 	return 0;
 }
 // ----------------------------------------------------------------------------------------------------------------------------------------
-// Build a DNS request to resolve a host name.
-//
-int build_mdns_probe_for_our_name(buffer_header_t *mb)
-{
-	dns_header_t *h;
-
-	if (0 == mb)
-	{
-		return -1;
-	}
-
-	h = (dns_header_t *) &(mb->data[mb->data_length]);
-	mb->data_length += sizeof(dns_header_t);
-	memset(h, 0, sizeof(dns_header_t));
-	h->id = htons(0);
-
-	h->qdcount = htons(1);
-	h->flags = htons(0);
-
-	memcpy(&(mb->data[mb->data_length]), local_hostname, local_hostname[0] + 1);
-	mb->data_length += local_hostname[0] + 1;
-	memcpy(&(mb->data[mb->data_length]), dot_local_domain, sizeof(dot_local_domain));
-	mb->data_length += sizeof(dot_local_domain);
-
-	if (0 >= Buffer_AppendChar(mb, (uint8_t)(DNS_RR_TYPE_ANY >> 8)))
-	{
-		return -1;
-	}
-
-	if (0 >= Buffer_AppendChar(mb, (uint8_t)DNS_RR_TYPE_ANY))
-	{
-		return -1;
-	}
-
-	if (0 >= Buffer_AppendChar(mb, (uint8_t)((DNS_QCLASS_IN) >> 8)))
-	{
-		return -1;
-	}
-
-	if (0 >= Buffer_AppendChar(mb, (uint8_t)(DNS_QCLASS_IN)))
-	{
-		return -1;
-	}
-
-	return 0;
-}
-
-buffer_header_t *mdns_prepare_request(network_packet_info_t *np, network_interface_t *net, int is_ipv6)
+buffer_header_t *mdns_prepare_message(network_packet_info_t *np, network_interface_t *net, int is_ipv6)
 {
 	int res;
 	buffer_header_t *mb;
@@ -713,7 +672,7 @@ buffer_header_t *mdns_prepare_request(network_packet_info_t *np, network_interfa
 	return mb;
 }
 
-int mdns_transmit_request(network_packet_info_t *np, buffer_header_t *mb)
+int mdns_transmit_message(network_packet_info_t *np, buffer_header_t *mb)
 {
 	int res;
 	add_all_headers_for_udp(mb->buffer, np, mb->data_length - np->payload_offset);
@@ -721,6 +680,58 @@ int mdns_transmit_request(network_packet_info_t *np, buffer_header_t *mb)
 	res = NetInterface_Transmit_Buffer(np, mb, ETHERNET_BUFFER_FULL_RETRIES);
 	return res;
 }
+// ----------------------------------------------------------------------------------------------------------------------------------------
+void mdns_append_our_name_to_buffer(buffer_header_t *mb)
+{
+	memcpy(&(mb->data[mb->data_length]), local_hostname, local_hostname[0] + 1);
+	mb->data_length += local_hostname[0] + 1;
+	memcpy(&(mb->data[mb->data_length]), dot_local_domain, sizeof(dot_local_domain));
+	mb->data_length += sizeof(dot_local_domain);
+}
+// Build a DNS request to resolve our host name.
+//
+int build_mdns_probe_for_our_name(buffer_header_t *mb)
+{
+	dns_header_t *h;
+
+	if (0 == mb)
+	{
+		return -1;
+	}
+
+	h = (dns_header_t *) &(mb->data[mb->data_length]);
+	mb->data_length += sizeof(dns_header_t);
+	memset(h, 0, sizeof(dns_header_t));
+	h->id = htons(0);
+
+	h->qdcount = htons(1);
+	h->flags = htons(0);
+
+	mdns_append_our_name_to_buffer(mb);
+
+	if (0 >= Buffer_AppendChar(mb, (uint8_t)(DNS_RR_TYPE_ANY >> 8)))
+	{
+		return -1;
+	}
+
+	if (0 >= Buffer_AppendChar(mb, (uint8_t)DNS_RR_TYPE_ANY))
+	{
+		return -1;
+	}
+
+	if (0 >= Buffer_AppendChar(mb, (uint8_t)((DNS_QCLASS_IN) >> 8)))
+	{
+		return -1;
+	}
+
+	if (0 >= Buffer_AppendChar(mb, (uint8_t)(DNS_QCLASS_IN)))
+	{
+		return -1;
+	}
+
+	return 0;
+}
+
 
 int mdns_send_probe_for_our_name(network_interface_t *net)
 {
@@ -731,7 +742,7 @@ int mdns_send_probe_for_our_name(network_interface_t *net)
 	network_packet_info_t np;
 
 #if defined(NETWORK_IPV4_SUPPORTED)
-	mb = mdns_prepare_request(&np, net, 0);
+	mb = mdns_prepare_message(&np, net, 0);
 	if (0 == mb)
 	{
 		return -1;
@@ -744,11 +755,11 @@ int mdns_send_probe_for_our_name(network_interface_t *net)
 		return -1;
 	}
 
-	r4 = mdns_transmit_request(&np, mb);
+	r4 = mdns_transmit_message(&np, mb);
 #endif
 
 #if defined(NETWORK_IPV6_SUPPORTED)
-	mb = mdns_prepare_request(&np, net, 1);
+	mb = mdns_prepare_message(&np, net, 1);
 	if (0 == mb)
 	{
 		return -1;
@@ -761,22 +772,119 @@ int mdns_send_probe_for_our_name(network_interface_t *net)
 		return -1;
 	}
 
-	r6 = mdns_transmit_request(&np, mb);
+	r6 = mdns_transmit_message(&np, mb);
 #endif
 
 	return ((0 <= r4) || (0 <= r6)) ? 0 : -1;
 }
+// ----------------------------------------------------------------------------------------------------------------------------------------
+// Build a DNS announcement mapping our hostname to our IP addresses.
+//
+int build_mdns_announcement(buffer_header_t *mb, network_interface_t *net)
+{
+	dns_header_t *h;
+	uint16_t rcount = 0;
 
+	if ((0 == mb) || (0 == net))
+	{
+		return -1;
+	}
+
+	h = (dns_header_t *) &(mb->data[mb->data_length]);
+	mb->data_length += sizeof(dns_header_t);
+	memset(h, 0, sizeof(dns_header_t));
+	h->id = htons(0);
+	h->flags = htons((DNS_HEADER_QR | DNS_HEADER_AA));
+
+#if defined(NETWORK_IPV4_SUPPORTED)
+	if (NetInterface_IsIpv4Up(net))
+	{
+		mdns_append_our_name_to_buffer(mb);
+		mb->data_length += mdns_append_A_response(&(mb->data[mb->data_length]), 0, 0, MDNS_TTL_SECONDS, net->net_my_ip_addr);
+		rcount += 1;
+	}
+
+#endif
+
+#if defined(NETWORK_IPV6_SUPPORTED)
+	if (NetInterface_HasIpv6LocalAddress(net))
+	{
+		mdns_append_our_name_to_buffer(mb);
+		mb->data_length += mdns_append_AAAA_response(&(mb->data[mb->data_length]), 0, 0, MDNS_TTL_SECONDS, &(net->net_my_link_local_ip6_address));
+		rcount += 1;
+	}
+
+#if !defined(IPV6_LINK_LOCAL_ONLY)
+	if (NetInterface_HasIpv6SlaacAddress(net))
+	{
+		mdns_append_our_name_to_buffer(mb);
+		mb->data_length += mdns_append_AAAA_response(&(mb->data[mb->data_length]), 0, 0, MDNS_TTL_SECONDS, &(net->net_ipv6_gateway.my_ipv6_slaac_address));
+		rcount += 1;
+	}
+#endif
+#endif
+
+	h->ancount = htons(rcount);
+	return (0 < rcount) ? 0 : -1;
+}
+
+int mdns_send_announcement(network_interface_t *net)
+{
+	int res;
+	int r4 = -1;
+	int r6 = -1;
+	buffer_header_t *mb;
+	network_packet_info_t np;
+
+#if defined(NETWORK_IPV4_SUPPORTED)
+	mb = mdns_prepare_message(&np, net, 0);
+	if (0 == mb)
+	{
+		return -1;
+	}
+
+	res = build_mdns_announcement(mb, net);
+
+	if (0 > res)
+	{
+		ReleasePooledBuffer(mb, OS_SYS_TIMEOUT_FOREVER);
+		return -1;
+	}
+
+	r4 = mdns_transmit_message(&np, mb);
+#endif
+
+#if defined(NETWORK_IPV6_SUPPORTED)
+	mb = mdns_prepare_message(&np, net, 1);
+	if (0 == mb)
+	{
+		return -1;
+	}
+
+	res = build_mdns_announcement(mb, net);
+
+	if (0 > res)
+	{
+		ReleasePooledBuffer(mb, OS_SYS_TIMEOUT_FOREVER);
+		return -1;
+	}
+
+	r6 = mdns_transmit_message(&np, mb);
+#endif
+
+	return ((0 <= r4) || (0 <= r6)) ? 0 : -1;
+}
+// ----------------------------------------------------------------------------------------------------------------------------------------
 void mdns_network_interface_down(network_interface_t *net)
 {
 	net->net_local_hostname_duplicate = 0;
-	net->net_mdns_probing_countdown = 0;
+	net->net_mdns_down_counter = 0;
 	net->net_mds_probing_done = 0;
 }
 
 void mdns_network_interface_event(network_interface_t *net)
 {
-	net->net_mdns_probing_countdown = 3;
+	net->net_mdns_down_counter = 3;
 	net->net_mds_probing_done = 0;
 }
 
@@ -784,13 +892,22 @@ void mdns_periodic(network_interface_t *net)
 {
 	if (0 == net->net_local_hostname_duplicate)
 	{
-		if (0 != net->net_mdns_probing_countdown)
+		if (0 != net->net_mdns_down_counter)
 		{
-			if (0 <= mdns_send_probe_for_our_name(net))
+			if (net->net_mds_probing_done)
 			{
-				if (-- (net->net_mdns_probing_countdown))
+				mdns_send_announcement(net);
+				--(net->net_mdns_down_counter);
+			}
+			else
+			{
+				if (0 <= mdns_send_probe_for_our_name(net))
 				{
-					net->net_mds_probing_done = 1;
+					if (0 == --(net->net_mdns_down_counter))
+					{
+						net->net_mds_probing_done = 1;
+						net->net_mdns_down_counter = 3;
+					}
 				}
 			}
 		}
