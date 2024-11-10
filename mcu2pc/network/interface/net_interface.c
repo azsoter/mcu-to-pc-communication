@@ -50,6 +50,8 @@ int NetInterface_IndexOf(const network_interface_t *net)
 }
 
 #if defined(NETWORK_IPV4_SUPPORTED)
+// Is the interface ready for IPv4 networking?
+//
 int NetInterface_IsIpv4Up(network_interface_t *net)
 {
 	if (0 == net)
@@ -62,6 +64,8 @@ int NetInterface_IsIpv4Up(network_interface_t *net)
 #endif
 
 #if defined(NETWORK_IPV6_SUPPORTED)
+// Does the interface have a valid IPv6 link-local address?
+//
 int NetInterface_HasIpv6LocalAddress(network_interface_t *net)
 {
 	if (0 == net)
@@ -72,6 +76,8 @@ int NetInterface_HasIpv6LocalAddress(network_interface_t *net)
 	return net->net_is_ipv6_ready;
 }
 
+// Does the interface have a valid IPv6 router/gateway?
+//
 int NetInterface_HasIpv6Router(network_interface_t *net)
 {
 	if (0 == net)
@@ -82,6 +88,8 @@ int NetInterface_HasIpv6Router(network_interface_t *net)
 	return net->net_ipv6_gateway.is_valid;
 }
 
+// Does the interface have a valid address from SLAAC?
+//
 int NetInterface_HasIpv6SlaacAddress(network_interface_t *net)
 {
 	if (0 == net)
@@ -93,6 +101,8 @@ int NetInterface_HasIpv6SlaacAddress(network_interface_t *net)
 }
 #endif
 
+// Is the interface usable (can it do IP networking)?
+//
 int NetInterface_IsUp(network_interface_t *net)
 {
 	int f = 0;
@@ -113,6 +123,42 @@ int NetInterface_IsUp(network_interface_t *net)
 	return f;
 }
 
+// All IP addresses are either valid or have already failed to acquire them and we are no longer negotiating.
+//
+int NetInterface_NegotiationFinished(network_interface_t *net)
+{
+	int v4_done = 1;
+	int v6_ll_done = 1;
+	int v6_slaac_done = 1;
+
+#if defined(NETWORK_IPV4_SUPPORTED)
+	v4_done = net->net_is_ready;
+#endif
+
+#if defined(NETWORK_IPV6_SUPPORTED)
+	 // IPv6 link-local address has been negotiated (and valid) or failed as duplicate (we have stopped negotiating).
+	v6_ll_done = net->net_is_ipv6_ready || net->net_ipv6_link_local_address_is_duplicate;
+#if !defined(IPV6_LINK_LOCAL_ONLY)
+	if (net->net_ipv6_gateway.is_valid)
+	{
+		// If we have a valid IPv6 router check SLAAC state.
+		// IPv6 address from SLAAC has been negotiated (and valid) or failed as duplicate (we have stopped negotiating).
+		v6_slaac_done = net->net_ipv6_gateway.ipv6_slaac_address_ready || net->net_ipv6_gateway.ipv6_slaac_address_is_duplicate;
+	}
+	else
+	{
+		// If we don't have a valid router, check if we ran out of solicitation retries already.
+		// If we did, and still did not get a router from a router advertisement
+		// we no longer expect to find a router and get an address from SLAAC.
+		v6_slaac_done = (IPV6_MAX_MULTICAST_SOLICIT <= net->net_ipv6_gateway.solicitations_sent_since_last_advertisement);
+	}
+#endif
+#endif
+	return v4_done && v6_ll_done && v6_slaac_done;
+}
+
+// Transmit a data packet over the interface.
+//
 int NetInterface_Transmit_DataPacket(const network_packet_info_t *np, uint8_t *data, uint16_t length, unsigned int retries)
 {
 	const network_interface_t *net;
@@ -148,6 +194,9 @@ int NetInterface_Transmit_DataPacket(const network_packet_info_t *np, uint8_t *d
 	return -1;
 }
 
+// Transmit a data packet in a managed buffer over the interface.
+// The buffer may be handed over entirely to the lower-level transmitter code.
+//
 int NetInterface_Transmit_Buffer(const network_packet_info_t *np, buffer_header_t *mb, unsigned int retries)
 {
 	const network_interface_t *net;

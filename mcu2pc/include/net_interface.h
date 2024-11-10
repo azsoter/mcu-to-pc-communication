@@ -38,6 +38,7 @@ extern int NetInterface_Transmit_DataPacket(const network_packet_info_t *np, uin
 extern int NetInterface_Transmit_Buffer(const network_packet_info_t *np, buffer_header_t *mb, unsigned int retries);
 
 extern int NetInterface_IsUp(network_interface_t *net);
+extern int NetInterface_NegotiationFinished(network_interface_t *net);
 
 #if defined(NETWORK_IPV4_SUPPORTED)
 extern int NetInterface_IsIpv4Up(network_interface_t *net);

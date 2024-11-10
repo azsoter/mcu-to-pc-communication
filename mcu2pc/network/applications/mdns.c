@@ -60,20 +60,9 @@ int mdns_ok_to_respond(const network_interface_t *net)
 {
 	return (0 != local_hostname[0]) && (net->net_mds_probing_done && !net->net_local_hostname_duplicate);
 }
-#if 0
-// Returns non-zero if names match.
-int mdns_check_our_name(const uint8_t *p)
-{
-	if (local_hostname[0] == p[0])
-	{
-		if (0 == memcmp(local_hostname + 1, p + 1, p[0]))
-		{
-			return (0 == memcmp(dot_local_domain, p + p[0] + 1, sizeof(dot_local_domain)));
-		}
-	}
-    return 0;
-}
-#else
+
+// Check if a label is our (configured) hostname.
+//
 int mdns_check_our_name(const uint8_t *p)
 {
 	if (0 == local_hostname[0])	// Our name is not set, so it cannot match.
@@ -88,7 +77,7 @@ int mdns_check_our_name(const uint8_t *p)
 
 	return 0;
 }
-#endif
+
 // Textual address check for reverse lookups, e.g. 192.168.0.1 as 1.0.168.192.in-addr.arpa.
 //
 int mdns_check_our_address(const network_interface_t *net, const uint8_t *p, const uint8_t *end)
@@ -330,7 +319,7 @@ int ProcessMDnsQuery(network_packet_info_t *np, const dns_header_t *dh, int leng
 #if defined(NETWORK_IPV4_SUPPORTED)
 				if ((DNS_RR_TYPE_A == query_type) || (DNS_RR_TYPE_ANY == query_type))
 				{
-					if (np->net->net_is_ready)
+					if (NetInterface_IsIpv4Up(np->net))
 					{
 						op += mdns_append_A_response(op, name, name_length, MDNS_TTL_SECONDS, np->net->net_my_ip_addr);
 						rcount += 1;
@@ -341,14 +330,14 @@ int ProcessMDnsQuery(network_packet_info_t *np, const dns_header_t *dh, int leng
 #if defined(NETWORK_IPV6_SUPPORTED)
 				if ((DNS_RR_TYPE_AAAA == query_type) || (DNS_RR_TYPE_ANY == query_type))
 				{
-					if (np->net->net_is_ipv6_ready)
+					if (NetInterface_HasIpv6LocalAddress(np->net))
 					{
 						op += mdns_append_AAAA_response(op, name, name_length, MDNS_TTL_SECONDS, &(np->net->net_my_link_local_ip6_address));
 						rcount += 1;
 					}
 
 #if !defined(IPV6_LINK_LOCAL_ONLY)
-					if (np->net->net_ipv6_gateway.is_valid && np->net->net_ipv6_gateway.ipv6_slaac_address_ready)
+					if (NetInterface_HasIpv6SlaacAddress(np->net))
 					{
 						op += mdns_append_AAAA_response(op, name, name_length, MDNS_TTL_SECONDS, &(np->net->net_ipv6_gateway.my_ipv6_slaac_address));
 						rcount += 1;
@@ -728,7 +717,7 @@ int mdns_transmit_request(network_packet_info_t *np, buffer_header_t *mb)
 {
 	int res;
 	add_all_headers_for_udp(mb->buffer, np, mb->data_length - np->payload_offset);
-	HEXDUMP(mb->buffer, mb->data_length);
+	// HEXDUMP(mb->buffer, mb->data_length);
 	res = NetInterface_Transmit_Buffer(np, mb, ETHERNET_BUFFER_FULL_RETRIES);
 	return res;
 }

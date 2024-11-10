@@ -746,9 +746,6 @@ void ipv6_pediodic_ll(network_interface_t *net)
 			net->net_is_ipv6_ready = 1;
 			net->net_ipv6_mld_request = 1;
 			net->net_ipv6_gateway.state_changed = 1;
-#if defined(NETWORK_MDNS_SUPPORT)
-			mdns_network_interface_event(net);
-#endif
 			PUTS("IPv6 Link Local Address is ready.\r\n");
 			print_ip6_address(&net->net_my_link_local_ip6_address, "My IPv6 link local");
 		}
@@ -856,9 +853,6 @@ void ipv6_periodic_slaac(network_interface_t *net)
 			net->net_ipv6_gateway.state_changed = 1;
 #if defined(ANNOUNCE_SLAAC_ADDRESS)
 			announce_our_ipv6_address(net, 1);
-#endif
-#if defined(NETWORK_MDNS_SUPPORT)
-			mdns_network_interface_event(net);
 #endif
 		}
 	}
