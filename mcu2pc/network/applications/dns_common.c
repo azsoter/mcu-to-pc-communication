@@ -39,21 +39,21 @@ const uint8_t *dns_skip_name(const uint8_t *p, const uint8_t *end)
 {
 	uint8_t c;
 
-	if (p > end)
+	if (p >= end)
 	{
-		return p;
-	}
-
-	c = *p++;
-
-	if (DNS_COMPRESSED_NAME_POINTER_BITS_MASK == (DNS_COMPRESSED_NAME_POINTER_BITS_MASK & c))
-	{
-		// Name is a pointer.
-		return p + 1;
+		return end;
 	}
 
 	while(1)
 	{
+		c = *p++;
+
+		if (DNS_COMPRESSED_NAME_POINTER_BITS_MASK == (DNS_COMPRESSED_NAME_POINTER_BITS_MASK & c))
+		{
+			// Label is a pointer.
+			return ((p + 1) < end) ? (p + 1) : end;
+		}
+
 		if (0 == c)
 		{
 			return p;
@@ -61,12 +61,10 @@ const uint8_t *dns_skip_name(const uint8_t *p, const uint8_t *end)
 
 		p += c;
 
-		if (p > end)
+		if (p >= end)
 		{
-			return p;
+			return end;
 		}
-
-		c = *p++;
 	}
 }
 
@@ -84,6 +82,68 @@ int dns_are_labels_equal(const uint8_t *label1, const uint8_t *label2)
 	}
 
 	return (0 == strncasecmp((const char *)(label1 + 1), (const char *)(label2 + 1), label1[0]));
+}
+
+// Uncompress a domain name included in a message.
+// The buffer passed to this routine is a fixed length defined as DNS_DOMAIN_BUFFER_SIZE.
+// It returns -1 if decompression has failed, such as a compressed field has the wrong offset or we ran out of buffer space.
+// We probably will want to ignore those packets anyway.
+// On success it returns the length of the uncompressed domain name.
+int dns_uncompress_domain(const uint8_t *msg, int ix, int length, uint8_t *buffer)
+{
+	uint8_t c;
+	int out_cnt = 0;
+
+	if (ix >= length)
+	{
+		return -1;
+	}
+
+	while(1)
+	{
+		c = msg[ix++];
+
+		if (DNS_COMPRESSED_NAME_POINTER_BITS_MASK == (DNS_COMPRESSED_NAME_POINTER_BITS_MASK & c))
+		{
+			if (ix >= length)
+			{
+				return -1;
+			}
+
+			ix = (256 * ((~DNS_COMPRESSED_NAME_POINTER_BITS_MASK) & c)) + msg[ix + 1];
+
+			if (ix >= length)
+			{
+				return -1;
+			}
+		}
+		else
+		{
+			buffer[out_cnt++] = c;
+
+			if (0 == c)	// Last label has zero length.
+			{
+				return out_cnt;
+			}
+			else
+			{
+				if ((out_cnt + c) >= DNS_DOMAIN_BUFFER_SIZE)
+				{
+					return -1;	// Failed to copy.
+				}
+
+				if ((ix + c) >= length)
+				{
+					return -1; // We ran out of input.
+				}
+
+				while(c--)
+				{
+					buffer[out_cnt++] = msg[ix++];
+				}
+			}
+		}
+	}
 }
 
 // Check if two domains are the same.

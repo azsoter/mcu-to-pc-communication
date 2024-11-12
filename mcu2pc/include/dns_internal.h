@@ -121,11 +121,16 @@ typedef struct dns_header dns_header_t;
 #define DNS_COMPRESSED_NAME_POINTER_BITS_MASK 0xC0 // In the length byte it indicates that the field is a pointer.
 
 extern const uint8_t *dns_skip_name(const uint8_t *p, const uint8_t *end);
+extern int dns_uncompress_domain(const uint8_t *msg, int ix, int length, uint8_t *buffer);
 extern int dns_are_labels_equal(const uint8_t *label1, const uint8_t *label2);
 extern int dns_are_domains_equal(const uint8_t *d1, const uint8_t *d2);
 extern int dns_label_to_number(const uint8_t *p);
 extern int dns_label_to_hex_digit(const uint8_t *p);
+
 #endif
+
+// To save stack space just use 128, domain names can be up to 256 bytes, but we are not going to deal with anything that long.
+#define DNS_DOMAIN_BUFFER_SIZE 128
 
 #if defined(NETWORK_MDNS_SUPPORT)
 #define NETWORK_MDNS_PORT 5353

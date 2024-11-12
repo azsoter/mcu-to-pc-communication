@@ -260,7 +260,8 @@ int ProcessMDnsQuery(network_packet_info_t *np, const dns_header_t *dh, int leng
 	uint16_t rcount = 0;
 	const uint8_t *p;
 	const uint8_t *end;
-	const uint8_t *name;
+	uint8_t name[DNS_DOMAIN_BUFFER_SIZE];
+	int name_start;
 	int name_length;
 	int len;
 	uint16_t query_type, query_class;
@@ -294,7 +295,8 @@ int ProcessMDnsQuery(network_packet_info_t *np, const dns_header_t *dh, int leng
 			return -1;
 		}
 
-		name = p;
+		name_start = p - (const uint8_t *)dh;
+
 		p = dns_skip_name(p, end);
 
 		if ((p + 4) > end)
@@ -302,7 +304,6 @@ int ProcessMDnsQuery(network_packet_info_t *np, const dns_header_t *dh, int leng
 			return -1;
 		}
 
-		name_length = p - name;
 		query_type = (256 *p[0]) + p[1];
 		query_class = (256 *p[2]) + p[3];
 		p += 4;
@@ -318,6 +319,12 @@ int ProcessMDnsQuery(network_packet_info_t *np, const dns_header_t *dh, int leng
 
 		if ((DNS_RR_TYPE_A == query_type) || (DNS_RR_TYPE_AAAA == query_type) || (DNS_RR_TYPE_ANY == query_type))
 		{
+			name_length = dns_uncompress_domain((const uint8_t *)dh, name_start, length, name);
+			if (0 >= name_length) // We could not uncompress the name, so skip this question.
+			{
+				continue;
+			}
+
 			is_match = mdns_check_our_name(name);
 
 			if (is_match)
@@ -357,6 +364,13 @@ int ProcessMDnsQuery(network_packet_info_t *np, const dns_header_t *dh, int leng
 
 		if (DNS_RR_TYPE_PTR == query_type)
 		{
+			name_length = dns_uncompress_domain((const uint8_t *)dh, name_start, length, name);
+			if (0 >= name_length) // We could not uncompress the name, so skip this question.
+			{
+				continue;
+			}
+
+			// HEXDUMP(name, name_length);
 			if (mdns_check_our_address(np->net, name, name + name_length))
 			{
 				// PUTS("Answer PTR.\r\n");
@@ -448,7 +462,8 @@ int ProcessMDnsResponse(network_packet_info_t *np, const dns_header_t *dh, int l
 	uint16_t flags, ancount, dlen;
 	const uint8_t *p;
 	const uint8_t *end;
-	const uint8_t *name;
+	uint8_t name[DNS_DOMAIN_BUFFER_SIZE];
+	int name_start;
 	int name_length;
 	uint16_t query_type, query_class;
 	int is_match;
@@ -490,9 +505,9 @@ int ProcessMDnsResponse(network_packet_info_t *np, const dns_header_t *dh, int l
 			return -1;
 		}
 
-		name = p;
+		name_start = p - (const uint8_t *)dh;
+
 		p = dns_skip_name(p, end);
-		name_length = p - name;
 
 		if ((p + 4) > end)
 		{
@@ -524,6 +539,20 @@ int ProcessMDnsResponse(network_packet_info_t *np, const dns_header_t *dh, int l
 		}
 
 		if (DNS_QCLASS_IN != (MDNS_CLASS_MASK & query_class))
+		{
+			p += dlen;
+			continue;
+		}
+
+		if ((DNS_RR_TYPE_A != query_type) || (DNS_RR_TYPE_A != query_type))
+		{
+			p += dlen;
+			continue;
+		}
+
+		name_length = dns_uncompress_domain((const uint8_t *)dh, name_start, length, name);
+
+		if (0 >= name_length) // We could not uncompress the name, so skip this response, it is probably not ours.
 		{
 			p += dlen;
 			continue;
