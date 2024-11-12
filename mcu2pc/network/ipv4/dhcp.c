@@ -36,6 +36,7 @@
 #include <ethernet.h>
 #include <ipv4.h>
 #include <dhcp.h>
+#include <apipa.h>
 #include <printing.h>
 #include <os_sys.h>
 
@@ -643,75 +644,6 @@ int process_dhcp_packet(network_packet_info_t *np, dhcp_header_t *dhcph, int len
 }
 
 // ----------------------------------------------------------------------------------------------------------------------------------
-static int check_if_arp_succeded(const network_interface_t *net)
-{
-	int i, f1, f2;
-	f1 = 0;
-	f2 = 1;
-	for (i = 0; i < ETHERNET_MAC_ADDRESS_LENGTH; i++)
-	{
-		f1 = f1 || (0 != arp_reply_mac_address.bytes[i]);
-		f2 = f2 && (net->net_my_hw_addr.bytes[i] == arp_reply_mac_address.bytes[i]);
-	}
-
-	return (f1 &!f2); // Someone has the IP address, and it is not us.
-}
-
-// Fall back if DHCP fails.
-//https://en.wikipedia.org/wiki/Link-local_address#IPv4
-void auto_config_link_local_ip(network_interface_t *net)
-{
-	ip4_address_t candidate_ip = IP4_ADDRESS(169, 254, 1, 1);
-	uint32_t dly;
-	int i;
-	while (0 == net->net_is_configured)
-	{
-		dly = (AUTO_IP_PROBE_MIN + AUTO_IP_PROBE_MAX) / 2;
-		dly = OS_SYS_MS_TO_TICKS(dly);
-		OS_SYS_MS_SLEEP(AUTO_IP_PROBE_WAIT); // This should be randomized.
-		print_ip4_address(candidate_ip, "Autoconf probing for");
-		for (i = 0; i < AUTO_IP_PROBE_NUM; i++)
-		{
-			send_arp_request(net, dhcp_msg_buffer, candidate_ip, 0);
-
-			OS_SYS_DELAY(dly); // This should be randomized.
-			if (check_if_arp_succeded(net))
-			{
-				candidate_ip = (candidate_ip & 0xFFFF0000) | ((candidate_ip & 0xFFFF) + ((OS_SYS_GET_TIME_TICKS()) & 3) + 1);
-
-				if (0xFF == (candidate_ip & 0xFF))
-				{
-					candidate_ip += 2;
-				}
-
-				if (0 == (candidate_ip & 0xFF))
-				{
-					candidate_ip += 1;
-				}
-
-				if (0x0000FF00 == (candidate_ip & 0x0000FF00))
-				{
-					candidate_ip = IP4_ADDRESS(169, 254, 1, 1); // Just start from the beginning.
-				}
-
-				continue;
-			}
-		}
-
-		net->net_my_ip_addr = candidate_ip;
-		net->net_netmask = 0xFFFF0000;
-		net->net_gateway = 0;
-		net->net_is_configured = 1;
-
-		send_arp_request(net, dhcp_msg_buffer, net->net_my_ip_addr, net->net_my_ip_addr);
-		send_arp_request(net, dhcp_msg_buffer, net->net_my_ip_addr, net->net_my_ip_addr);
-		OS_SYS_MS_SLEEP(AUTO_IP_ANNOUNCE_INTERVAL);
-		send_arp_request(net, dhcp_msg_buffer, net->net_my_ip_addr, net->net_my_ip_addr);
-	}
-	net->net_is_ready = 1;
-	print_ip4_address(net->net_my_ip_addr,"Autoconf link local");
-}
-
 #define DHCP_RETRANSMIT_TIME_MS 4000
 
 void dhcp_negotiation(network_interface_t *net)
@@ -795,7 +727,7 @@ void dhcp_negotiation(network_interface_t *net)
 			break;
 
 		case DHCP_STATE_SELECTING:
-			if (check_if_arp_succeded(net))
+			if (auto_config_check_if_arp_succeded(net))
 			{
 #if defined(NETWORK_VERBOSE_DHCP)
 				if (0 != (network_verbose & NETWORK_VERBOSE_DHCP))
@@ -841,7 +773,7 @@ void dhcp_negotiation(network_interface_t *net)
 	else
 	{
 		PUTS("Failed to lease an IP address from DHCP.\r\n");
-		auto_config_link_local_ip(net);
+		auto_config_link_local_ipv4(net);
 	}
 }
 

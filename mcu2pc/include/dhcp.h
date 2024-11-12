@@ -166,18 +166,6 @@ timers T1, T2   ------------  send DHCPREQUEST      |               |
 #define DHCP_STATE_SELECTING		2
 #define DHCP_STATE_REQUESTING		3
 #define DHCP_STATE_BOUND			4
-
-// For fall-back link local address selection
-#define AUTO_IP_PROBE_WAIT           1000 // ms  (initial random delay)
-#define AUTO_IP_PROBE_NUM            3 	  //     (number of probe packets)
-#define AUTO_IP_PROBE_MIN            1000 // ms  (minimum delay till repeated probe)
-#define AUTO_IP_PROBE_MAX            2000 // ms  (maximum delay till repeated probe)
-#define AUTO_IP_ANNOUNCE_WAIT        2000 // ms  (delay before announcing)
-#define AUTO_IP_ANNOUNCE_NUM         2 //         (number of announcement packets)
-#define AUTO_IP_ANNOUNCE_INTERVAL    2000 // ms  (time between announcement packets)
-#define AUTO_IP_MAX_CONFLICTS       10 //         (max conflicts before rate limiting)
-#define AUTO_IP_RATE_LIMIT_INTERVAL 60000 // ms  (delay between successive attempts)
-#define AUTO_IP_DEFEND_INTERVAL     10000 // ms  (minimum interval between defensive ARPs).
 // ------------------------------------------------------------------------------------------
 extern int process_dhcp_packet(network_packet_info_t *np, dhcp_header_t *header, int length, uint8_t *output, int output_length);
 //extern int dhcp_send_discover(void);
