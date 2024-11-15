@@ -504,7 +504,7 @@ int mdns_add_answers(const network_interface_t *net, uint32_t flags, uint8_t *ms
 
 		ix += res;
 
-		if ((ix + 14) >= length)
+		if ((ix + (RESPONSE_HEADER_SIZE + 4)) >= length)
 		{
 			return -1;
 		}
@@ -527,7 +527,7 @@ int mdns_add_answers(const network_interface_t *net, uint32_t flags, uint8_t *ms
 
 			ix += res;
 
-			if ((ix + 26) >= length)
+			if ((ix + (RESPONSE_HEADER_SIZE + 16)) >= length)
 			{
 				return -1;
 			}
@@ -548,7 +548,7 @@ int mdns_add_answers(const network_interface_t *net, uint32_t flags, uint8_t *ms
 
 			ix += res;
 
-			if ((ix + 26) >= length)
+			if ((ix + (RESPONSE_HEADER_SIZE + 16)) >= length)
 			{
 				return -1;
 			}
