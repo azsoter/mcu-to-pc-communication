@@ -44,6 +44,7 @@
 #include <printing.h>
 
 // https://datatracker.ietf.org/doc/html/rfc1035
+// https://datatracker.ietf.org/doc/html/rfc1886
 //
 // The port number we use for the DNS client side.
 // The server is always on port 53, but we may not be able to use that as an incoming port,

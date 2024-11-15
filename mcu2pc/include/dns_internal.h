@@ -110,7 +110,7 @@ typedef struct dns_header dns_header_t;
 #define DNS_RR_TYPE_PTR		12	// Domain name pointer.
 #define DNS_RR_TYPE_MX		15	// Mail exchange
 #define DNS_RR_TYPE_TXT		16	// Text string
-
+#define DNS_RR_TYPE_SRV		33	// Service record.
 #define DNS_RR_TYPE_AAAA	28	// Host Address (IPv6) https://datatracker.ietf.org/doc/html/rfc3596
 
 #define DNS_RR_TYPE_ANY	   255	// In queries it means request all records.

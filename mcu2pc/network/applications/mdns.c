@@ -32,7 +32,12 @@
 #if !defined(NETWORK_DNS_SUPPORT)
 #error In order to have mDNS DNS support also must be turned on.
 #endif
-// https://datatracker.ietf.org/doc/html/rfc6762
+// Multicast DNS:	https://datatracker.ietf.org/doc/html/rfc6762
+// DNS IPv6:		https://datatracker.ietf.org/doc/html/rfc1886
+// DNS-SD:			https://datatracker.ietf.org/doc/html/rfc6763
+// DNS SRV:			https://datatracker.ietf.org/doc/html/rfc2782
+// http://www.multicastdns.org/
+// http://www.dns-sd.org/
 
 #include <string.h>
 #include <os_sys.h>
@@ -55,6 +60,13 @@ uint8_t local_hostname[64] = NETWORK_OUR_HOSTNAME;
 const uint8_t dot_local_domain[7] = { 5, 'l', 'o', 'c', 'a', 'l', 0 };
 const uint8_t in_addr_arpa_domain[14] = { 7, 'i','n','-','a','d','d','r',4,'a','r','p','a', 0 };
 const uint8_t ip6_arpa_domain[10] = { 3, 'i','p','6',4,'a','r','p','a', 0 };
+const uint8_t services_dns_sd_udp_local_domain[30] = { 9,'_','s','e','r','v','i','c','e','s', 7,'_','d','n','s','-','s','d',
+													 4,'_','u','d','p', 5, 'l', 'o', 'c', 'a', 'l', 0 };
+const uint8_t http_tcp_local_domain[18] = { 5, '_','h','t','t', 'p', 4, '_','t','c','p', 5, 'l', 'o', 'c', 'a', 'l', 0 };
+const uint8_t device_info_tcp_local_domain[25] = {12, '_','d','e','v','i','c','e','-','i','n','f','o',4,'_','t','c','p',
+												   5, 'l', 'o', 'c', 'a', 'l', 0 };
+
+const uint8_t txtvers1[10] = { 9, 't','x','t','v','e','r','s','=','1' };
 
 int mdns_ok_to_respond(const network_interface_t *net)
 {
@@ -171,6 +183,24 @@ int mdns_is_AAAA_ours(const network_interface_t *net, const uint8_t *p)
 }
 #endif
 
+#define RESPONSE_HEADER_SIZE 10
+
+int dns_append_response_header(uint8_t *p, uint16_t rr_type, uint16_t rr_class, uint32_t ttl, uint16_t data_length)
+{
+	*p++ = (uint8_t)(rr_type >> 8);
+	*p++ = (uint8_t)rr_type;
+	*p++ = (uint8_t)(rr_class >> 8);
+	*p++ = (uint8_t)rr_class;
+	*p++ = (uint8_t)(ttl >> 24);
+	*p++ = (uint8_t)(ttl >> 16);
+	*p++ = (uint8_t)(ttl >> 8);
+	*p++ = (uint8_t)ttl;
+	*p++ = (uint8_t)(data_length >> 8); // Address size MSB.
+	*p++ = (uint8_t)data_length;
+	return RESPONSE_HEADER_SIZE;
+
+}
+
 #if defined(NETWORK_IPV4_SUPPORTED)
 int mdns_append_A_response(uint8_t *output, const uint8_t *name, int name_length, uint32_t ttl, ip4_address_t address)
 {
@@ -252,6 +282,280 @@ int mdns_append_ptr_response_our_name(uint8_t *output, const uint8_t *name, int 
 	return op - output;
 }
 
+// --------------------------------------------------------------------------------------------------------------------
+#define MDNS_ADD_ANSWER_A				0x00000001
+#define MDNS_ADD_ANSWER_AAAA			0x00000002
+#define MDNS_ADD_ANSWER_SRV				0x00000004
+#define MDNS_ADD_ANSWER_SERVICES		0x00000008
+#define MDNS_ADD_ANSWER_HTTP_TCP		0x00000010
+#define MDNS_ADD_ANSWER_DEVICE_INFO		0x00000020
+
+uint16_t dns_calculate_compressed_pointer(int ix)
+{
+	return (uint16_t)(ix | (256 * DNS_COMPRESSED_NAME_POINTER_BITS_MASK));
+}
+
+int dns_attempt_to_store_compressed_offset(uint8_t *msg, int *ix, int length, uint16_t *first_mention)
+{
+	if (0 != *first_mention)
+	{
+		if ((length - (*ix)) < 2)
+		{
+			return -1;
+		}
+		msg[(*ix)++] = (uint8_t)((*first_mention) >> 8);
+		msg[(*ix)++] = (uint8_t)(*first_mention);
+		return 2;
+	}
+
+	*first_mention = (uint16_t)(((*ix)) | (256 * DNS_COMPRESSED_NAME_POINTER_BITS_MASK));
+	return 0;
+}
+
+int mdns_append_our_name(uint8_t *msg, int ix, int length, uint16_t *first_mention)
+{
+	int res;
+	int len;
+
+	res = dns_attempt_to_store_compressed_offset(msg, &ix, length, first_mention);
+
+	if (0 != res)
+	{
+		return res;
+	}
+
+	len = ((local_hostname[0] + 1) + sizeof(dot_local_domain));
+	if ((length - ix) < len)
+	{
+		return -1;
+	}
+
+
+	memcpy(msg + ix, local_hostname, local_hostname[0] + 1);
+	memcpy(msg + ix + local_hostname[0] + 1, dot_local_domain, sizeof(dot_local_domain));
+	return len;
+}
+
+int mdns_add_answers(const network_interface_t *net, uint32_t flags, uint8_t *msg, int start_ix, int length, uint32_t ttl, uint16_t *rcount)
+{
+	int res;
+	int ix = start_ix;
+	uint16_t data_length;
+	uint16_t our_name_first_mention = 0;
+	uint16_t http_tcp_local_first_mention = 0;
+	uint16_t device_info_first_mention = 0;
+	uint16_t tmp16;
+
+	if (0 == local_hostname[0])	// Our name is not set, don't send anything.
+	{
+		return 0;
+	}
+
+	if (0 != (flags & MDNS_ADD_ANSWER_DEVICE_INFO))
+	{
+		data_length = local_hostname[0] + 1 + 2;
+
+		if ((length - ix) < (sizeof(device_info_tcp_local_domain) + RESPONSE_HEADER_SIZE + data_length))
+		{
+			return -1;
+		}
+
+		device_info_first_mention  = dns_calculate_compressed_pointer(ix);
+		memcpy(msg + ix, device_info_tcp_local_domain, sizeof(device_info_tcp_local_domain));
+		ix += sizeof(device_info_tcp_local_domain);
+		ix += dns_append_response_header(msg + ix, DNS_RR_TYPE_PTR, DNS_QCLASS_IN, ttl, data_length);
+
+		tmp16 = dns_calculate_compressed_pointer(ix);
+		memcpy(msg + ix, local_hostname, local_hostname[0] + 1);
+		ix += local_hostname[0] + 1;
+		msg[ix++] = (uint8_t)(device_info_first_mention >> 8);
+		msg[ix++] = (uint8_t)device_info_first_mention;
+
+		*rcount += 1;	// Increment number of answers.
+
+		data_length = sizeof(txtvers1);
+		if ((length - ix) < (2 + RESPONSE_HEADER_SIZE + data_length))
+		{
+			return -1;
+		}
+
+		msg[ix++] = (uint8_t)(tmp16 >> 8);
+		msg[ix++] = (uint8_t)tmp16;
+
+		ix += dns_append_response_header(msg + ix, DNS_RR_TYPE_TXT, DNS_QCLASS_IN, ttl, data_length);
+		memcpy(msg + ix, txtvers1, sizeof(txtvers1));
+		ix += sizeof(txtvers1);
+
+		*rcount += 1;	// Increment number of answers.
+
+		data_length = 6 + local_hostname[0] + 1 + sizeof(dot_local_domain);
+
+		msg[ix++] = (uint8_t)((tmp16) >> 8);
+		msg[ix++] = (uint8_t)(tmp16);
+
+		ix += dns_append_response_header(msg + ix, DNS_RR_TYPE_SRV, DNS_QCLASS_IN, ttl, data_length);
+
+		msg[ix++] = (uint8_t)(0 >> 8); // Priority MSB.
+		msg[ix++] = (uint8_t)0;		   // Priority LSB.
+		msg[ix++] = (uint8_t)(0 >> 8); // Weight MSB.
+		msg[ix++] = (uint8_t)0;		   // Weight LSB.
+		msg[ix++] = (uint8_t)0;		   // Port MSB
+		msg[ix++] = (uint8_t)0;		   // Port LSB.
+		our_name_first_mention = dns_calculate_compressed_pointer(ix);
+		memcpy(msg + ix, local_hostname, local_hostname[0] + 1);
+		ix += local_hostname[0] + 1;
+		memcpy(msg + ix, dot_local_domain, sizeof(dot_local_domain));
+		ix += sizeof(dot_local_domain);
+
+		*rcount += 1;	// Increment number of answers.
+	}
+
+	if (0 != (flags & MDNS_ADD_ANSWER_SERVICES))
+	{
+		data_length = sizeof(http_tcp_local_domain);
+		tmp16 = dns_calculate_compressed_pointer(ix);
+		memcpy(msg + ix, services_dns_sd_udp_local_domain, sizeof(services_dns_sd_udp_local_domain));
+		ix += sizeof(services_dns_sd_udp_local_domain);
+		ix += dns_append_response_header(msg + ix, DNS_RR_TYPE_PTR, DNS_QCLASS_IN, ttl, data_length);
+
+		http_tcp_local_first_mention = dns_calculate_compressed_pointer(ix);
+		memcpy(msg + ix, http_tcp_local_domain, sizeof(http_tcp_local_domain));
+		ix += sizeof(http_tcp_local_domain);
+
+		*rcount += 1;	// Increment number of answers.
+
+		msg[ix++] = (uint8_t)(tmp16 >> 8);
+		msg[ix++] = (uint8_t)tmp16;
+		data_length = sizeof(device_info_tcp_local_domain);
+		ix += dns_append_response_header(msg + ix, DNS_RR_TYPE_PTR, DNS_QCLASS_IN, ttl, data_length);
+		memcpy(msg + ix, device_info_tcp_local_domain, sizeof(device_info_tcp_local_domain));
+		ix += sizeof(device_info_tcp_local_domain);
+
+		*rcount += 1;	// Increment number of answers.
+	}
+
+	if (0 != (flags & MDNS_ADD_ANSWER_HTTP_TCP))
+	{
+		http_tcp_local_first_mention = dns_calculate_compressed_pointer(ix);
+
+		data_length =  local_hostname[0] + 1 + 2;
+		if ((length - ix) < (sizeof(http_tcp_local_domain) +  + RESPONSE_HEADER_SIZE + data_length))
+		{
+			return -1;
+		}
+		memcpy(msg + ix, http_tcp_local_domain, sizeof(http_tcp_local_domain));
+		ix += sizeof(http_tcp_local_domain);
+		ix += dns_append_response_header(msg + ix, DNS_RR_TYPE_PTR, DNS_QCLASS_IN, ttl, data_length);
+
+		tmp16 = dns_calculate_compressed_pointer(ix);
+		memcpy(msg + ix, local_hostname, local_hostname[0] + 1);
+		ix += local_hostname[0] + 1;
+		msg[ix++] = (uint8_t)(http_tcp_local_first_mention>> 8);
+		msg[ix++] = (uint8_t)http_tcp_local_first_mention;
+		*rcount += 1;	// Increment number of answers.
+
+		data_length = sizeof(txtvers1);
+		msg[ix++] = (uint8_t)((tmp16) >> 8);
+		msg[ix++] = (uint8_t)(tmp16);
+		ix += dns_append_response_header(msg + ix, DNS_RR_TYPE_TXT, DNS_QCLASS_IN, ttl, data_length);
+		memcpy(msg + ix, txtvers1, sizeof(txtvers1));
+		ix += sizeof(txtvers1);
+		*rcount += 1;	// Increment number of answers.
+
+		//ix += dns_append_response_header(msg + ix, DNS_RR_TYPE_SRV, DNS_QCLASS_IN, ttl, data_length);
+
+		data_length = 6 + local_hostname[0] + 1 + sizeof(dot_local_domain);
+
+		msg[ix++] = (uint8_t)((tmp16) >> 8);
+		msg[ix++] = (uint8_t)(tmp16);
+
+		ix += dns_append_response_header(msg + ix, DNS_RR_TYPE_SRV, DNS_QCLASS_IN, ttl, data_length);
+
+		msg[ix++] = (uint8_t)(0 >> 8); // Priority MSB.
+		msg[ix++] = (uint8_t)0;		   // Priority LSB.
+		msg[ix++] = (uint8_t)(0 >> 8); // Weight MSB.
+		msg[ix++] = (uint8_t)0;		   // Weight LSB.
+		msg[ix++] = (uint8_t)((HTTP_SERVER_PORT) >> 8);
+		msg[ix++] = (uint8_t)(HTTP_SERVER_PORT);
+		our_name_first_mention = dns_calculate_compressed_pointer(ix);
+		memcpy(msg + ix, local_hostname, local_hostname[0] + 1);
+		ix += local_hostname[0] + 1;
+		memcpy(msg + ix, dot_local_domain, sizeof(dot_local_domain));
+		ix += sizeof(dot_local_domain);
+
+		*rcount += 1;	// Increment number of answers.
+	}
+
+#if defined(NETWORK_IPV4_SUPPORTED)
+	if ((0 != (flags & MDNS_ADD_ANSWER_A)) && NetInterface_IsIpv4Up(net))
+	{
+		res = mdns_append_our_name(msg, ix, length, &our_name_first_mention);
+		if (0 > res)
+		{
+			return -1;
+		}
+
+		ix += res;
+
+		if ((ix + 14) >= length)
+		{
+			return -1;
+		}
+		res = mdns_append_A_response(&(msg[ix]), 0, 0, ttl, net->net_my_ip_addr);
+		ix += res;
+		*rcount += 1;	// Increment number of answers.
+	}
+#endif
+
+#if defined(NETWORK_IPV6_SUPPORTED)
+	if (0 != (flags & MDNS_ADD_ANSWER_AAAA))
+	{
+		if (NetInterface_HasIpv6LocalAddress(net))
+		{
+			res = mdns_append_our_name(msg, ix, length, &our_name_first_mention);
+			if (0 > res)
+			{
+				return -1;
+			}
+
+			ix += res;
+
+			if ((ix + 26) >= length)
+			{
+				return -1;
+			}
+
+			res = mdns_append_AAAA_response(&(msg[ix]), 0, 0, ttl, &(net->net_my_link_local_ip6_address));
+			ix += res;
+			*rcount += 1;	// Increment number of answers.
+		}
+
+#if !defined(IPV6_LINK_LOCAL_ONLY)
+		if (NetInterface_HasIpv6SlaacAddress(net))
+		{
+			res = mdns_append_our_name(msg, ix, length, &our_name_first_mention);
+			if (0 > res)
+			{
+				return -1;
+			}
+
+			ix += res;
+
+			if ((ix + 26) >= length)
+			{
+				return -1;
+			}
+
+			res =  mdns_append_AAAA_response(&(msg[ix]), 0, 0, ttl, &(net->net_ipv6_gateway.my_ipv6_slaac_address));
+			ix += res;
+			*rcount += 1;	// Increment number of answers.
+		}
+#endif
+	}
+#endif
+	return ix - start_ix;
+}
+// --------------------------------------------------------------------------------------------------------------------
 int ProcessMDnsQuery(network_packet_info_t *np, const dns_header_t *dh, int length, uint8_t *output, int output_length)
 {
 	uint16_t flags, qdcount, ancount;
@@ -265,9 +569,12 @@ int ProcessMDnsQuery(network_packet_info_t *np, const dns_header_t *dh, int leng
 	int name_length;
 	int len;
 	uint16_t query_type, query_class;
-	uint16_t unicast_response_ok = MDNS_UNICAST_RESPONSE_DESIRED_BIT;
+	// uint16_t unicast_response_ok = MDNS_UNICAST_RESPONSE_DESIRED_BIT;
+	int unicast_peer;
 	int is_match;
+	int res;
 	int i;
+	uint32_t ttl;
 
 	flags = ntohs(dh->flags);
 
@@ -277,6 +584,14 @@ int ProcessMDnsQuery(network_packet_info_t *np, const dns_header_t *dh, int leng
 		return -1;
 	}
 
+	if (np->is_unicast)
+	{
+		return -1;
+	}
+
+	unicast_peer = (NETWORK_MDNS_PORT != np->peer_port);
+	ttl = unicast_peer ? 10 : MDNS_TTL_SECONDS;
+
 	qdcount = ntohs(dh->qdcount);
 	ancount = ntohs(dh->ancount);
 
@@ -284,6 +599,11 @@ int ProcessMDnsQuery(network_packet_info_t *np, const dns_header_t *dh, int leng
 	PRINTF("%s() qdcount = %u ancount=%u\r\n", __FUNCTION__, qdcount, ancount);
 	HEXDUMP(dh, length);
 #endif
+
+	if (unicast_peer && (1 != qdcount))	// We don't support multiple queries in unicast DNS queries.
+	{
+		return -1;
+	}
 
 	p = (const uint8_t *)(dh + 1);
 	end = ((const uint8_t *)(dh)) + length;
@@ -334,9 +654,9 @@ int ProcessMDnsQuery(network_packet_info_t *np, const dns_header_t *dh, int leng
 				{
 					if (NetInterface_IsIpv4Up(np->net))
 					{
-						op += mdns_append_A_response(op, name, name_length, MDNS_TTL_SECONDS, np->net->net_my_ip_addr);
+						op += mdns_append_A_response(op, name, name_length, ttl, np->net->net_my_ip_addr);
 						rcount += 1;
-						unicast_response_ok &= (MDNS_UNICAST_RESPONSE_DESIRED_BIT & query_class);
+						//unicast_response_ok &= (MDNS_UNICAST_RESPONSE_DESIRED_BIT & query_class);
 					}
 				}
 #endif
@@ -345,18 +665,18 @@ int ProcessMDnsQuery(network_packet_info_t *np, const dns_header_t *dh, int leng
 				{
 					if (NetInterface_HasIpv6LocalAddress(np->net))
 					{
-						op += mdns_append_AAAA_response(op, name, name_length, MDNS_TTL_SECONDS, &(np->net->net_my_link_local_ip6_address));
+						op += mdns_append_AAAA_response(op, name, name_length, ttl, &(np->net->net_my_link_local_ip6_address));
 						rcount += 1;
 					}
 
 #if !defined(IPV6_LINK_LOCAL_ONLY)
 					if (NetInterface_HasIpv6SlaacAddress(np->net))
 					{
-						op += mdns_append_AAAA_response(op, name, name_length, MDNS_TTL_SECONDS, &(np->net->net_ipv6_gateway.my_ipv6_slaac_address));
+						op += mdns_append_AAAA_response(op, name, name_length, ttl, &(np->net->net_ipv6_gateway.my_ipv6_slaac_address));
 						rcount += 1;
 					}
 #endif
-					unicast_response_ok &= (MDNS_UNICAST_RESPONSE_DESIRED_BIT & query_class);
+					//unicast_response_ok &= (MDNS_UNICAST_RESPONSE_DESIRED_BIT & query_class);
 				}
 #endif
 			}
@@ -374,13 +694,49 @@ int ProcessMDnsQuery(network_packet_info_t *np, const dns_header_t *dh, int leng
 			if (mdns_check_our_address(np->net, name, name + name_length))
 			{
 				// PUTS("Answer PTR.\r\n");
-				len = mdns_append_ptr_response_our_name(op, name, name_length, MDNS_TTL_SECONDS);
+				len = mdns_append_ptr_response_our_name(op, name, name_length, ttl);
 				if (0 != len)
 				{
 					op += len;
 					rcount += 1;
-					unicast_response_ok &= (MDNS_UNICAST_RESPONSE_DESIRED_BIT & query_class);
+					//unicast_response_ok &= (MDNS_UNICAST_RESPONSE_DESIRED_BIT & query_class);
 				}
+			}
+
+			if (dns_are_domains_equal(name, http_tcp_local_domain))
+			{
+				PUTS("_http._tcp.local\r\n");
+				res = mdns_add_answers(np->net, MDNS_ADD_ANSWER_HTTP_TCP|MDNS_ADD_ANSWER_A|MDNS_ADD_ANSWER_AAAA, output, op - output, output_length, ttl, &rcount);
+				if (0 > res)
+				{
+					PRINTF("%s res = %d\r\n",__FUNCTION__, res);
+					return -1;
+				}
+				op += res;
+			}
+
+			if (dns_are_domains_equal(name, services_dns_sd_udp_local_domain))
+			{
+				PUTS("_services._dns-sd._udp.local\r\n");
+				res = mdns_add_answers(np->net, MDNS_ADD_ANSWER_SERVICES, output, op - output, output_length, ttl, &rcount);
+				if (0 > res)
+				{
+					PRINTF("%s res = %d\r\n",__FUNCTION__, res);
+					return -1;
+				}
+				op += res;
+			}
+
+			if (dns_are_domains_equal(name, device_info_tcp_local_domain))
+			{
+				PUTS("_device-info._tcp.local\r\n");
+				res = mdns_add_answers(np->net, MDNS_ADD_ANSWER_DEVICE_INFO|MDNS_ADD_ANSWER_A|MDNS_ADD_ANSWER_AAAA, output, op - output, output_length, ttl, &rcount);
+				if (0 > res)
+				{
+					PRINTF("%s res = %d\r\n",__FUNCTION__, res);
+					return -1;
+				}
+				op += res;
 			}
 		}
 	}
@@ -393,6 +749,10 @@ int ProcessMDnsQuery(network_packet_info_t *np, const dns_header_t *dh, int leng
 		memset(oh, 0, sizeof(dns_header_t));
 		oh->flags = htons((DNS_HEADER_QR | DNS_HEADER_AA));
 		oh->ancount = htons(rcount);
+		if (unicast_peer)
+		{
+			oh->id = dh->id;
+		}
 #if defined(MDNS_VERBOSE)
 		PUTS("\r\nResponse:\r\n");
 		HEXDUMP(output, op-output);
@@ -400,57 +760,48 @@ int ProcessMDnsQuery(network_packet_info_t *np, const dns_header_t *dh, int leng
 		// The default behavior when we return some output is to send it back to where the incoming packet came from.
 		// If we want a multicast response we need to patch some addresses so that the response is sent from our IP/MAC address
 		// to the appropriate multicast address instead.
-		if (!np->is_unicast)
-		{
-			if (NETWORK_MDNS_PORT != np->peer_port) // Question wasn't send from an mDNS port, don't broadcast the response.
-			{
-				// We must send a unicast answer.
-				unicast_response_ok = 1;
-				// We may need to send back the ID and do some other things in case we are being queried by a DNS client, just ignore that for now.
-				// oh->id = dh->id;
-			}
-#if defined(NETWORK_IPV6_SUPPORTED)
-			if (np->is_ipv6 && (0 == unicast_response_ok))
-			{
-				np->peer_ip = np->our_ip;	// This will cause the response to be sent to the same broadcast address that was used to reach us.
-#if defined(NETWORK_ETHERNET_SUPPORTED)
-				if (NetIF_Ethernet == np->net->interface_type)
-				{
-					ipv6_fill_multicast_mac_address(&(np->peer_ip), np->peer_mac.bytes);
-				}
-#endif
-				// Our IP address will be set automatically before sending a response.
-			}
 
-#endif
-#if defined(NETWORK_IPV4_SUPPORTED)
-			if (!np->is_ipv6)
-			{
-				if (0 == unicast_response_ok)
-				{
-					SET_IPv4_Addr(np->peer_ip, MDNS_IPV4_ADDRESS);
-#if defined(NETWORK_ETHERNET_SUPPORTED)
-					if (NetIF_Ethernet == np->net->interface_type)
-					{
-						np->peer_mac.bytes[0] = 0x01; // IPv4 multicast.
-						np->peer_mac.bytes[1] = 0x00;
-						np->peer_mac.bytes[2] = 0x5e;
-						np->peer_mac.bytes[3] = (uint8_t)((MDNS_IPV4_ADDRESS) >> 16);
-						np->peer_mac.bytes[4] = (uint8_t)((MDNS_IPV4_ADDRESS) >> 8);
-						np->peer_mac.bytes[5] = (uint8_t)(MDNS_IPV4_ADDRESS);
-					}
-#endif
-				}
-				SET_IPv4_Addr(np->our_ip, np->net->net_my_ip_addr);
-			}
-#endif
+#if defined(NETWORK_IPV6_SUPPORTED)
+		if (np->is_ipv6 && (0 == unicast_peer))
+		{
+			np->peer_ip = np->our_ip;	// This will cause the response to be sent to the same broadcast address that was used to reach us.
 #if defined(NETWORK_ETHERNET_SUPPORTED)
 			if (NetIF_Ethernet == np->net->interface_type)
 			{
-				np->our_mac = np->net->net_my_hw_addr;
+				ipv6_fill_multicast_mac_address(&(np->peer_ip), np->peer_mac.bytes);
 			}
 #endif
+			// Our IP address will be set automatically before sending a response.
 		}
+
+#endif
+#if defined(NETWORK_IPV4_SUPPORTED)
+		if (!np->is_ipv6)
+		{
+			if (0 == unicast_peer)
+			{
+				SET_IPv4_Addr(np->peer_ip, MDNS_IPV4_ADDRESS);
+#if defined(NETWORK_ETHERNET_SUPPORTED)
+				if (NetIF_Ethernet == np->net->interface_type)
+				{
+					np->peer_mac.bytes[0] = 0x01; // IPv4 multicast.
+					np->peer_mac.bytes[1] = 0x00;
+					np->peer_mac.bytes[2] = 0x5e;
+					np->peer_mac.bytes[3] = (uint8_t)((MDNS_IPV4_ADDRESS) >> 16);
+					np->peer_mac.bytes[4] = (uint8_t)((MDNS_IPV4_ADDRESS) >> 8);
+					np->peer_mac.bytes[5] = (uint8_t)(MDNS_IPV4_ADDRESS);
+				}
+#endif
+			}
+			SET_IPv4_Addr(np->our_ip, np->net->net_my_ip_addr);
+		}
+#endif
+#if defined(NETWORK_ETHERNET_SUPPORTED)
+		if (NetIF_Ethernet == np->net->interface_type)
+		{
+			np->our_mac = np->net->net_my_hw_addr;
+		}
+#endif
 		return op - output;
 	}
 

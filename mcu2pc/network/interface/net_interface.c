@@ -52,7 +52,7 @@ int NetInterface_IndexOf(const network_interface_t *net)
 #if defined(NETWORK_IPV4_SUPPORTED)
 // Is the interface ready for IPv4 networking?
 //
-int NetInterface_IsIpv4Up(network_interface_t *net)
+int NetInterface_IsIpv4Up(const network_interface_t *net)
 {
 	if (0 == net)
 	{
@@ -66,7 +66,7 @@ int NetInterface_IsIpv4Up(network_interface_t *net)
 #if defined(NETWORK_IPV6_SUPPORTED)
 // Does the interface have a valid IPv6 link-local address?
 //
-int NetInterface_HasIpv6LocalAddress(network_interface_t *net)
+int NetInterface_HasIpv6LocalAddress(const network_interface_t *net)
 {
 	if (0 == net)
 	{
@@ -78,7 +78,7 @@ int NetInterface_HasIpv6LocalAddress(network_interface_t *net)
 
 // Does the interface have a valid IPv6 router/gateway?
 //
-int NetInterface_HasIpv6Router(network_interface_t *net)
+int NetInterface_HasIpv6Router(const network_interface_t *net)
 {
 	if (0 == net)
 	{
@@ -90,7 +90,7 @@ int NetInterface_HasIpv6Router(network_interface_t *net)
 
 // Does the interface have a valid address from SLAAC?
 //
-int NetInterface_HasIpv6SlaacAddress(network_interface_t *net)
+int NetInterface_HasIpv6SlaacAddress(const network_interface_t *net)
 {
 	if (0 == net)
 	{
@@ -103,7 +103,7 @@ int NetInterface_HasIpv6SlaacAddress(network_interface_t *net)
 
 // Is the interface usable (can it do IP networking)?
 //
-int NetInterface_IsUp(network_interface_t *net)
+int NetInterface_IsUp(const network_interface_t *net)
 {
 	int f = 0;
 
@@ -125,7 +125,7 @@ int NetInterface_IsUp(network_interface_t *net)
 
 // All IP addresses are either valid or have already failed to acquire them and we are no longer negotiating.
 //
-int NetInterface_NegotiationFinished(network_interface_t *net)
+int NetInterface_NegotiationFinished(const network_interface_t *net)
 {
 	int v4_done = 1;
 	int v6_ll_done = 1;

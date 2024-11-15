@@ -1065,7 +1065,7 @@ void httpd_loop(void *p)
 		return;
 	}
 
-	s = tcp_server_socket(80);
+	s = tcp_server_socket(HTTP_SERVER_PORT);
 
 	if (0 > s)
 	{

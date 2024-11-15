@@ -37,17 +37,17 @@ extern "C" {
 extern int NetInterface_Transmit_DataPacket(const network_packet_info_t *np, uint8_t *data, uint16_t length, unsigned int retries);
 extern int NetInterface_Transmit_Buffer(const network_packet_info_t *np, buffer_header_t *mb, unsigned int retries);
 
-extern int NetInterface_IsUp(network_interface_t *net);
-extern int NetInterface_NegotiationFinished(network_interface_t *net);
+extern int NetInterface_IsUp(const network_interface_t *net);
+extern int NetInterface_NegotiationFinished(const network_interface_t *net);
 
 #if defined(NETWORK_IPV4_SUPPORTED)
-extern int NetInterface_IsIpv4Up(network_interface_t *net);
+extern int NetInterface_IsIpv4Up(const network_interface_t *net);
 #endif
 
 #if defined(NETWORK_IPV6_SUPPORTED)
-extern int NetInterface_HasIpv6LocalAddress(network_interface_t *net);
-extern int NetInterface_HasIpv6Router(network_interface_t *net);
-extern int NetInterface_HasIpv6SlaacAddress(network_interface_t *net);
+extern int NetInterface_HasIpv6LocalAddress(const network_interface_t *net);
+extern int NetInterface_HasIpv6Router(const network_interface_t *net);
+extern int NetInterface_HasIpv6SlaacAddress(const network_interface_t *net);
 #endif
 
 extern network_interface_t *NetworkInterfaces[];
