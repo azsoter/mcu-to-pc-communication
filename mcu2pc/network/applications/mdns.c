@@ -325,11 +325,11 @@ int mdns_append_our_name(uint8_t *msg, int ix, int length, uint16_t *first_menti
 	}
 
 	len = ((local_hostname[0] + 1) + sizeof(dot_local_domain));
+
 	if ((length - ix) < len)
 	{
 		return -1;
 	}
-
 
 	memcpy(msg + ix, local_hostname, local_hostname[0] + 1);
 	memcpy(msg + ix + local_hostname[0] + 1, dot_local_domain, sizeof(dot_local_domain));
@@ -390,11 +390,14 @@ int mdns_add_answers(const network_interface_t *net, uint32_t flags, uint8_t *ms
 
 		data_length = 6 + local_hostname[0] + 1 + sizeof(dot_local_domain);
 
+		if ((length - ix) < (2 + RESPONSE_HEADER_SIZE + data_length))
+		{
+			return -1;
+		}
+
 		msg[ix++] = (uint8_t)((tmp16) >> 8);
 		msg[ix++] = (uint8_t)(tmp16);
-
 		ix += dns_append_response_header(msg + ix, DNS_RR_TYPE_SRV, DNS_QCLASS_IN, ttl, data_length);
-
 		msg[ix++] = (uint8_t)(0 >> 8); // Priority MSB.
 		msg[ix++] = (uint8_t)0;		   // Priority LSB.
 		msg[ix++] = (uint8_t)(0 >> 8); // Weight MSB.
@@ -406,47 +409,49 @@ int mdns_add_answers(const network_interface_t *net, uint32_t flags, uint8_t *ms
 		ix += local_hostname[0] + 1;
 		memcpy(msg + ix, dot_local_domain, sizeof(dot_local_domain));
 		ix += sizeof(dot_local_domain);
-
 		*rcount += 1;	// Increment number of answers.
 	}
 
 	if (0 != (flags & MDNS_ADD_ANSWER_SERVICES))
 	{
 		data_length = sizeof(http_tcp_local_domain);
+		if ((length - ix) < (sizeof(services_dns_sd_udp_local_domain) + RESPONSE_HEADER_SIZE + data_length))
+		{
+			return -1;
+		}
 		tmp16 = dns_calculate_compressed_pointer(ix);
 		memcpy(msg + ix, services_dns_sd_udp_local_domain, sizeof(services_dns_sd_udp_local_domain));
 		ix += sizeof(services_dns_sd_udp_local_domain);
 		ix += dns_append_response_header(msg + ix, DNS_RR_TYPE_PTR, DNS_QCLASS_IN, ttl, data_length);
-
 		http_tcp_local_first_mention = dns_calculate_compressed_pointer(ix);
 		memcpy(msg + ix, http_tcp_local_domain, sizeof(http_tcp_local_domain));
 		ix += sizeof(http_tcp_local_domain);
-
 		*rcount += 1;	// Increment number of answers.
 
+		data_length = sizeof(device_info_tcp_local_domain);
+		if ((length - ix) < (2 + RESPONSE_HEADER_SIZE + data_length))
+		{
+			return -1;
+		}
 		msg[ix++] = (uint8_t)(tmp16 >> 8);
 		msg[ix++] = (uint8_t)tmp16;
-		data_length = sizeof(device_info_tcp_local_domain);
 		ix += dns_append_response_header(msg + ix, DNS_RR_TYPE_PTR, DNS_QCLASS_IN, ttl, data_length);
 		memcpy(msg + ix, device_info_tcp_local_domain, sizeof(device_info_tcp_local_domain));
 		ix += sizeof(device_info_tcp_local_domain);
-
 		*rcount += 1;	// Increment number of answers.
 	}
 
 	if (0 != (flags & MDNS_ADD_ANSWER_HTTP_TCP))
 	{
-		http_tcp_local_first_mention = dns_calculate_compressed_pointer(ix);
-
 		data_length =  local_hostname[0] + 1 + 2;
 		if ((length - ix) < (sizeof(http_tcp_local_domain) +  + RESPONSE_HEADER_SIZE + data_length))
 		{
 			return -1;
 		}
+		http_tcp_local_first_mention = dns_calculate_compressed_pointer(ix);
 		memcpy(msg + ix, http_tcp_local_domain, sizeof(http_tcp_local_domain));
 		ix += sizeof(http_tcp_local_domain);
 		ix += dns_append_response_header(msg + ix, DNS_RR_TYPE_PTR, DNS_QCLASS_IN, ttl, data_length);
-
 		tmp16 = dns_calculate_compressed_pointer(ix);
 		memcpy(msg + ix, local_hostname, local_hostname[0] + 1);
 		ix += local_hostname[0] + 1;
@@ -455,6 +460,10 @@ int mdns_add_answers(const network_interface_t *net, uint32_t flags, uint8_t *ms
 		*rcount += 1;	// Increment number of answers.
 
 		data_length = sizeof(txtvers1);
+		if ((length - ix) < (2 +  + RESPONSE_HEADER_SIZE + data_length))
+		{
+			return -1;
+		}
 		msg[ix++] = (uint8_t)((tmp16) >> 8);
 		msg[ix++] = (uint8_t)(tmp16);
 		ix += dns_append_response_header(msg + ix, DNS_RR_TYPE_TXT, DNS_QCLASS_IN, ttl, data_length);
@@ -462,15 +471,14 @@ int mdns_add_answers(const network_interface_t *net, uint32_t flags, uint8_t *ms
 		ix += sizeof(txtvers1);
 		*rcount += 1;	// Increment number of answers.
 
-		//ix += dns_append_response_header(msg + ix, DNS_RR_TYPE_SRV, DNS_QCLASS_IN, ttl, data_length);
-
 		data_length = 6 + local_hostname[0] + 1 + sizeof(dot_local_domain);
-
+		if ((length - ix) < (2 +  + RESPONSE_HEADER_SIZE + data_length))
+		{
+			return -1;
+		}
 		msg[ix++] = (uint8_t)((tmp16) >> 8);
 		msg[ix++] = (uint8_t)(tmp16);
-
 		ix += dns_append_response_header(msg + ix, DNS_RR_TYPE_SRV, DNS_QCLASS_IN, ttl, data_length);
-
 		msg[ix++] = (uint8_t)(0 >> 8); // Priority MSB.
 		msg[ix++] = (uint8_t)0;		   // Priority LSB.
 		msg[ix++] = (uint8_t)(0 >> 8); // Weight MSB.
@@ -482,7 +490,6 @@ int mdns_add_answers(const network_interface_t *net, uint32_t flags, uint8_t *ms
 		ix += local_hostname[0] + 1;
 		memcpy(msg + ix, dot_local_domain, sizeof(dot_local_domain));
 		ix += sizeof(dot_local_domain);
-
 		*rcount += 1;	// Increment number of answers.
 	}
 
@@ -556,6 +563,8 @@ int mdns_add_answers(const network_interface_t *net, uint32_t flags, uint8_t *ms
 	return ix - start_ix;
 }
 // --------------------------------------------------------------------------------------------------------------------
+// Process an mDNS query.
+//
 int ProcessMDnsQuery(network_packet_info_t *np, const dns_header_t *dh, int length, uint8_t *output, int output_length)
 {
 	uint16_t flags, qdcount, ancount;
@@ -764,7 +773,8 @@ int ProcessMDnsQuery(network_packet_info_t *np, const dns_header_t *dh, int leng
 #if defined(NETWORK_IPV6_SUPPORTED)
 		if (np->is_ipv6 && (0 == unicast_peer))
 		{
-			np->peer_ip = np->our_ip;	// This will cause the response to be sent to the same broadcast address that was used to reach us.
+			// np->peer_ip = np->our_ip;	// This will cause the response to be sent to the same broadcast address that was used to reach us.
+			np->peer_ip = ipv6_mdns_ll;
 #if defined(NETWORK_ETHERNET_SUPPORTED)
 			if (NetIF_Ethernet == np->net->interface_type)
 			{
@@ -808,6 +818,8 @@ int ProcessMDnsQuery(network_packet_info_t *np, const dns_header_t *dh, int leng
 	return 0;
 }
 
+// Process an incoming mDNS response (i.e. an actual response to some query).
+//
 int ProcessMDnsResponse(network_packet_info_t *np, const dns_header_t *dh, int length, uint8_t *output, int output_length)
 {
 	uint16_t flags, ancount, dlen;
@@ -951,6 +963,8 @@ int ProcessMDnsResponse(network_packet_info_t *np, const dns_header_t *dh, int l
 	return 0;
 }
 
+// Process mDNS messages as they come in.
+//
 int ProcessIncomingMulticastDnsMessage(network_packet_info_t *np, const dns_header_t *dh, int length, uint8_t *output, int output_length)
 {
 	uint16_t flags, qdcount, ancount;
