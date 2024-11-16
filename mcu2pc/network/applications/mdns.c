@@ -352,11 +352,9 @@ int mdns_add_answers(const network_interface_t *net, uint32_t flags, uint8_t *ms
 		ix += dns_append_response_header(msg + ix, DNS_RR_TYPE_TXT, DNS_QCLASS_IN, ttl, data_length);
 		memcpy(msg + ix, txtvers1, sizeof(txtvers1));
 		ix += sizeof(txtvers1);
-
 		*rcount += 1;	// Increment number of answers.
 
 		data_length = 6 + local_hostname[0] + 1 + sizeof(dot_local_domain);
-
 		if ((length - ix) < (2 + DNS_ANSWER_HEADER_SIZE + data_length))
 		{
 			return -1;
@@ -677,7 +675,17 @@ int ProcessMDnsQuery(network_packet_info_t *np, const dns_header_t *dh, int leng
 
 		else if (DNS_RR_TYPE_SRV == query_type)
 		{
+			if (mdns_is_a_match(http_tcp_local_domain, name))
+			{
+				// PUTS("SRV: _http._tcp.local\r\n");
+				standard_responses |= MDNS_ADD_ANSWER_HTTP_TCP|MDNS_ADD_ANSWER_A|MDNS_ADD_ANSWER_AAAA;
+			}
 
+			else if (mdns_is_a_match(device_info_tcp_local_domain, name))
+			{
+				// PUTS("SRV: _device-info._tcp.local\r\n");
+				standard_responses |= MDNS_ADD_ANSWER_DEVICE_INFO|MDNS_ADD_ANSWER_A|MDNS_ADD_ANSWER_AAAA;
+			}
 		}
 	}
 
