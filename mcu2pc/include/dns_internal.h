@@ -120,12 +120,15 @@ typedef struct dns_header dns_header_t;
 
 #define DNS_COMPRESSED_NAME_POINTER_BITS_MASK 0xC0 // In the length byte it indicates that the field is a pointer.
 
+#define DNS_ANSWER_HEADER_SIZE 10
+
 extern const uint8_t *dns_skip_name(const uint8_t *p, const uint8_t *end);
 extern int dns_uncompress_domain(const uint8_t *msg, int ix, int length, uint8_t *buffer);
 extern int dns_are_labels_equal(const uint8_t *label1, const uint8_t *label2);
 extern int dns_are_domains_equal(const uint8_t *d1, const uint8_t *d2);
 extern int dns_label_to_number(const uint8_t *p);
 extern int dns_label_to_hex_digit(const uint8_t *p);
+extern int dns_append_response_header(uint8_t *p, uint16_t rr_type, uint16_t rr_class, uint32_t ttl, uint16_t data_length);
 
 #endif
 

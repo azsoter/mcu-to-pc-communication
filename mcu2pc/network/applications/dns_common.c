@@ -210,4 +210,23 @@ int dns_label_to_hex_digit(const uint8_t *p)
 
 	return isdigit(c) ? c - '0' : 10 + (toupper(c) - 'A');
 }
+
+// -------------------------------------------------------------------------------------------------------------------
+// Create a response header.
+// It is really used for mDNS since we are not actually running a DNS server.
+//
+int dns_append_response_header(uint8_t *p, uint16_t rr_type, uint16_t rr_class, uint32_t ttl, uint16_t data_length)
+{
+	*p++ = (uint8_t)(rr_type >> 8);
+	*p++ = (uint8_t)rr_type;
+	*p++ = (uint8_t)(rr_class >> 8);
+	*p++ = (uint8_t)rr_class;
+	*p++ = (uint8_t)(ttl >> 24);
+	*p++ = (uint8_t)(ttl >> 16);
+	*p++ = (uint8_t)(ttl >> 8);
+	*p++ = (uint8_t)ttl;
+	*p++ = (uint8_t)(data_length >> 8);
+	*p++ = (uint8_t)data_length;
+	return DNS_ANSWER_HEADER_SIZE;
+}
 #endif
