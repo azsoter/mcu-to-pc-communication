@@ -195,7 +195,7 @@ int dns_append_response_header(uint8_t *p, uint16_t rr_type, uint16_t rr_class, 
 	*p++ = (uint8_t)(ttl >> 16);
 	*p++ = (uint8_t)(ttl >> 8);
 	*p++ = (uint8_t)ttl;
-	*p++ = (uint8_t)(data_length >> 8); // Address size MSB.
+	*p++ = (uint8_t)(data_length >> 8);
 	*p++ = (uint8_t)data_length;
 	return RESPONSE_HEADER_SIZE;
 
@@ -210,16 +210,8 @@ int mdns_append_A_response(uint8_t *output, const uint8_t *name, int name_length
 		memcpy(op, name, name_length);
 		op += name_length;
 	}
-	*op++ = (uint8_t)((DNS_RR_TYPE_A) >> 8);
-	*op++ = (uint8_t)(DNS_RR_TYPE_A);
-	*op++ = (uint8_t)((DNS_QCLASS_IN | MDNS_CASH_FLUSH) >> 8);
-	*op++ = (uint8_t)(DNS_QCLASS_IN | MDNS_CASH_FLUSH);
-	*op++ = (uint8_t)(ttl >> 24);
-	*op++ = (uint8_t)(ttl >> 16);
-	*op++ = (uint8_t)(ttl >> 8);
-	*op++ = (uint8_t)ttl;
-	*op++ = 0; // Address size MSB.
-	*op++ = 4; // Address size LSB.
+
+	op += dns_append_response_header(op, DNS_RR_TYPE_A, (DNS_QCLASS_IN | MDNS_CASH_FLUSH), ttl, 4);
 	*op++ = (uint8_t)(address >> 24);
 	*op++ = (uint8_t)(address >> 16);
 	*op++ = (uint8_t)(address >> 8);
@@ -237,16 +229,8 @@ int mdns_append_AAAA_response(uint8_t *output, const uint8_t *name, int name_len
 		memcpy(op, name, name_length);
 		op += name_length;
 	}
-	*op++ = (uint8_t)((DNS_RR_TYPE_AAAA) >> 8);
-	*op++ = (uint8_t)(DNS_RR_TYPE_AAAA);
-	*op++ = (uint8_t)((DNS_QCLASS_IN | MDNS_CASH_FLUSH) >> 8);
-	*op++ = (uint8_t)(DNS_QCLASS_IN | MDNS_CASH_FLUSH);
-	*op++ = (uint8_t)(ttl >> 24);
-	*op++ = (uint8_t)(ttl >> 16);
-	*op++ = (uint8_t)(ttl >> 8);
-	*op++ = (uint8_t)ttl;
-	*op++ = 0; // Address size MSB.
-	*op++ = 16; // Address size LSB.
+
+	op += dns_append_response_header(op, DNS_RR_TYPE_AAAA, (DNS_QCLASS_IN | MDNS_CASH_FLUSH), ttl, 16);
 	memcpy(op, address, sizeof(ip6_address_t));
 	op += 16;
 	return op - output;
@@ -266,16 +250,7 @@ int mdns_append_ptr_response_our_name(uint8_t *output, const uint8_t *name, int 
 	data_length = local_hostname[0] + 1 + sizeof(dot_local_domain);
 	memcpy(op, name, name_length);
 	op += name_length;
-	*op++ = (uint8_t)((DNS_RR_TYPE_PTR) >> 8);
-	*op++ = (uint8_t)(DNS_RR_TYPE_PTR);
-	*op++ = (uint8_t)((DNS_QCLASS_IN) >> 8);
-	*op++ = (uint8_t)(DNS_QCLASS_IN);
-	*op++ = (uint8_t)(ttl >> 24);
-	*op++ = (uint8_t)(ttl >> 16);
-	*op++ = (uint8_t)(ttl >> 8);
-	*op++ = (uint8_t)ttl;
-	*op++ = (uint8_t)(data_length >> 8); // Size MSB.
-	*op++ = (uint8_t)data_length;		 // Size LSB.
+	op += dns_append_response_header(op, DNS_RR_TYPE_PTR, (DNS_QCLASS_IN | MDNS_CASH_FLUSH), ttl, data_length);
 	memcpy(op, local_hostname, local_hostname[0] + 1);
 	memcpy(op + local_hostname[0] + 1, dot_local_domain, sizeof(dot_local_domain));
 	op += data_length;
@@ -285,10 +260,9 @@ int mdns_append_ptr_response_our_name(uint8_t *output, const uint8_t *name, int 
 // --------------------------------------------------------------------------------------------------------------------
 #define MDNS_ADD_ANSWER_A				0x00000001
 #define MDNS_ADD_ANSWER_AAAA			0x00000002
-#define MDNS_ADD_ANSWER_SRV				0x00000004
-#define MDNS_ADD_ANSWER_SERVICES		0x00000008
-#define MDNS_ADD_ANSWER_HTTP_TCP		0x00000010
-#define MDNS_ADD_ANSWER_DEVICE_INFO		0x00000020
+#define MDNS_ADD_ANSWER_SERVICES		0x00000004
+#define MDNS_ADD_ANSWER_HTTP_TCP		0x00000008
+#define MDNS_ADD_ANSWER_DEVICE_INFO		0x00000010
 
 uint16_t dns_calculate_compressed_pointer(int ix)
 {
