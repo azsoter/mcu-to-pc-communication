@@ -1045,17 +1045,39 @@ int build_mdns_probe_for_our_name(buffer_header_t *mb)
 	memset(h, 0, sizeof(dns_header_t));
 	h->id = htons(0);
 
-	h->qdcount = htons(1);
+	h->qdcount = htons(2);
 	h->flags = htons(0);
 
 	mdns_append_our_name_to_buffer(mb);
 
-	if (0 >= Buffer_AppendChar(mb, (uint8_t)(DNS_RR_TYPE_ANY >> 8)))
+	if (0 >= Buffer_AppendChar(mb, (uint8_t)(DNS_RR_TYPE_A >> 8)))
 	{
 		return -1;
 	}
 
-	if (0 >= Buffer_AppendChar(mb, (uint8_t)DNS_RR_TYPE_ANY))
+	if (0 >= Buffer_AppendChar(mb, (uint8_t)DNS_RR_TYPE_A))
+	{
+		return -1;
+	}
+
+	if (0 >= Buffer_AppendChar(mb, (uint8_t)((DNS_QCLASS_IN) >> 8)))
+	{
+		return -1;
+	}
+
+	if (0 >= Buffer_AppendChar(mb, (uint8_t)(DNS_QCLASS_IN)))
+	{
+		return -1;
+	}
+
+	mdns_append_our_name_to_buffer(mb);
+
+	if (0 >= Buffer_AppendChar(mb, (uint8_t)(DNS_RR_TYPE_AAAA >> 8)))
+	{
+		return -1;
+	}
+
+	if (0 >= Buffer_AppendChar(mb, (uint8_t)DNS_RR_TYPE_AAAA))
 	{
 		return -1;
 	}
