@@ -107,8 +107,6 @@ void auto_config_link_local_ipv4(network_interface_t *net)
 			}
 		}
 
-		ReleasePooledBuffer(mb, OS_SYS_TIMEOUT_FOREVER);
-
 		net->net_my_ip_addr = candidate_ip;
 		net->net_netmask = 0xFFFF0000;
 		net->net_gateway = 0;
@@ -119,6 +117,8 @@ void auto_config_link_local_ipv4(network_interface_t *net)
 		OS_SYS_MS_SLEEP(AUTO_IP_ANNOUNCE_INTERVAL);
 		send_arp_request(net, mb->buffer, net->net_my_ip_addr, net->net_my_ip_addr);
 	}
+
+	ReleasePooledBuffer(mb, OS_SYS_TIMEOUT_FOREVER);
 	net->net_is_ready = 1;
 	print_ip4_address(net->net_my_ip_addr,"Autoconf link local");
 }
