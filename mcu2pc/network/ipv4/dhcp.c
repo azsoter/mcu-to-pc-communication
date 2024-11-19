@@ -45,12 +45,6 @@
 #include <dns.h>
 #endif
 
-uint32_t dhcp_xid = 0x11223344; // This is supposed to be a random number.
-uint8_t dhcp_state = DHCP_STATE_INIT_REBOOT;
-OS_SYS_Time dhcp_last_state_transition_time = 0;
-
-dhcp_info_t DHCP_Info;
-
 // ------------------------------------------------------
 #if defined(NETWORK_VERBOSE_DHCP)
 void print_dhcp(dhcp_header_t *dhcp)
@@ -115,9 +109,9 @@ void print_dhcp(dhcp_header_t *dhcp)
 }
 #endif
 char *dhcp_state_names[5] = { "INIT-REBOOT", "INIT", "SELECTING", "REQUESTING", "BOUND"};
-void print_dhcp_state(void)
+void print_dhcp_state(network_interface_t *net)
 {
-	PRINTF("dhcp_state = 0x%02x (%s)\r\n", dhcp_state, dhcp_state_names[dhcp_state]);
+	PRINTF("dhcp_state = 0x%02x (%s)\r\n", net->dhcp_state, dhcp_state_names[net->dhcp_state]);
 }
 
 void print_dhcp_info(dhcp_info_t *info)
@@ -141,10 +135,10 @@ void print_dhcp_info(dhcp_info_t *info)
 	PRINTF("Lease time = %ds\r\n", info->lease_time);
 }
 // ------------------------------------------------------
-void dhcp_set_state(uint8_t state)
+void dhcp_set_state(network_interface_t *net, uint8_t state)
 {
-	dhcp_state = state;
-	dhcp_last_state_transition_time = OS_SYS_GET_TIME_TICKS();
+	net->dhcp_state = state;
+	net->dhcp_last_state_transition_time = OS_SYS_GET_TIME_TICKS();
 }
 
 static void dhcp_store_magic_cookie(dhcp_header_t *dhcph)
@@ -161,7 +155,7 @@ static int dhcp_check_magic_cookie(dhcp_header_t *dhcph)
 	return ((99 == dhcph->options[0]) && (130 == dhcph->options[1]) && (83 == dhcph->options[2]) && (99 == dhcph->options[3]));
 }
 
-int build_dhcp_discover_message(dhcp_header_t *dhcph, const ethernet_mac_address_t *my_mac_addr)
+int build_dhcp_discover_message(network_interface_t *net, dhcp_header_t *dhcph)
 {
 	int i;
 	uint8_t cnt;
@@ -174,11 +168,11 @@ int build_dhcp_discover_message(dhcp_header_t *dhcph, const ethernet_mac_address
 	dhcph->hops = 0x00;
 	dhcph->flags = htons(0x8000); // Broadcast.
 	// dhcp_xid += t;
-	dhcph->xid = htonl(dhcp_xid);
+	dhcph->xid = htonl(net->dhcp_xid);
 	dhcph->secs = htons(((t / 100) + 2));
 	for (i = 0; i < ETHERNET_MAC_ADDRESS_LENGTH; i++)
 	{
-		dhcph->chaddr[i] = my_mac_addr->bytes[i];
+		dhcph->chaddr[i] = net->net_my_hw_addr.bytes[i];
 	}
 	dhcp_store_magic_cookie(dhcph);
 	p = &(dhcph->options[4]);
@@ -347,7 +341,7 @@ int dhcp_send_discover(network_interface_t *net)
 {
 	int len =  sizeof(dhcp_header_t);
 	dhcp_header_t *dhcph = (dhcp_header_t *)(dhcp_msg_buffer + net->net_hw_header_size + net->net_ip4_header_size + net->net_udp_header_size);
-	build_dhcp_discover_message(dhcph, &(net->net_my_hw_addr));
+	build_dhcp_discover_message(net, dhcph);
 	len += dhcp_add_broadcast_network_headers(net, dhcp_msg_buffer);
 #if defined(NETWORK_VERBOSE_DHCP)
 	if (0 != (network_verbose & NETWORK_VERBOSE_DHCP))
@@ -518,7 +512,7 @@ int process_dhcp_packet(network_packet_info_t *np, dhcp_header_t *dhcph, int len
 	}
 #endif
 
-	if (ntohl(dhcph->xid) != dhcp_xid)
+	if (ntohl(dhcph->xid) != np->net->dhcp_xid)
 	{
 #if defined(NETWORK_VERBOSE_DHCP)
 		if (0 != (network_verbose & NETWORK_VERBOSE_DHCP))
@@ -597,10 +591,10 @@ int process_dhcp_packet(network_packet_info_t *np, dhcp_header_t *dhcph, int len
 				print_dhcp_info(&info);
 			}
 #endif
-			DHCP_Info = info;
+			*(np->net->DHCP_Info) = info;
 			send_arp_request(np->net, output, info.my_ipaddress, 0);
 			// SendArpRequest(output, info.my_ipaddress, 0);
-			dhcp_set_state(DHCP_STATE_SELECTING);
+			dhcp_set_state(np->net, DHCP_STATE_SELECTING);
 
 			return 0;
 
@@ -618,10 +612,10 @@ int process_dhcp_packet(network_packet_info_t *np, dhcp_header_t *dhcph, int len
 				print_dhcp_info(&info);
 			}
 #endif
-			DHCP_Info = info;
-			DHCP_Info.lease_start = OS_SYS_TICKS_TO_SECONDS(OS_SYS_GET_TIME_TICKS());
+			*(np->net->DHCP_Info) = info;
+			np->net->DHCP_Info->lease_start = OS_SYS_TICKS_TO_SECONDS(OS_SYS_GET_TIME_TICKS());
 			// DHCP_Info.lease_time = 300; // For testing.
-			dhcp_set_state(DHCP_STATE_BOUND);
+			dhcp_set_state(np->net, DHCP_STATE_BOUND);
 			return 0;
 
 		case DHCP_OPTION_DHCPNAK:
@@ -633,7 +627,7 @@ int process_dhcp_packet(network_packet_info_t *np, dhcp_header_t *dhcph, int len
 #endif
 			// We are supposed start from the init state, but the thread that handles DHCP needs to transition there by itself.
 			// So here we go to the previous state INIT-REBOOT.
-			dhcp_set_state(DHCP_STATE_INIT_REBOOT);
+			dhcp_set_state(np->net, DHCP_STATE_INIT_REBOOT);
 			break;
 
 		default:
@@ -654,6 +648,7 @@ void dhcp_negotiation(network_interface_t *net)
 	OS_SYS_Time giveup_time = t + timeout;
 	uint32_t delta_ms;
 	uint32_t retry_time_ms;
+	int res;
 #if defined(NETWORK_DNS_SUPPORT)
 	ip_address_t dns_ip;
 	int i;
@@ -668,13 +663,21 @@ void dhcp_negotiation(network_interface_t *net)
 	net->net_netmask = 0;
 	net->net_gateway = 0;
 
-	dhcp_state = DHCP_STATE_INIT_REBOOT;
+	if (0 == net->DHCP_Info)
+	{
+		auto_config_link_local_ipv4(net);
+		return;
+	}
+
+	net->dhcp_xid = 0x11223344; // This is supposed to be a random number.
+	net->dhcp_last_state_transition_time = 0;
+	net->dhcp_state = DHCP_STATE_INIT_REBOOT;
 	PUTS("Trying to get IP Address from a DHCP server.....\r\n");
 
 #if defined(NETWORK_VERBOSE_DHCP)
 	if (0 != (network_verbose & NETWORK_VERBOSE_DHCP))
 	{
-		print_dhcp_state();
+		print_dhcp_state(net);
 	}
 #endif
 
@@ -682,37 +685,37 @@ void dhcp_negotiation(network_interface_t *net)
 
 	while (OS_SYS_GET_TIME_TICKS() < giveup_time)
 	{
-		delta_ms = OS_SYS_TICKS_TO_MS(((OS_SYS_GET_TIME_TICKS()) - dhcp_last_state_transition_time));
+		delta_ms = OS_SYS_TICKS_TO_MS(((OS_SYS_GET_TIME_TICKS()) - net->dhcp_last_state_transition_time));
 
 		//dhcp_send_discover();
 		OS_SYS_MS_SLEEP(10);
 #if defined(NETWORK_VERBOSE_DHCP)
 		if (0 != (network_verbose & NETWORK_VERBOSE_DHCP))
 		{
-			print_dhcp_state();
+			print_dhcp_state(net);
 		}
 #endif
 
-		if (DHCP_STATE_BOUND == dhcp_state)
+		if (DHCP_STATE_BOUND == net->dhcp_state)
 		{
-			net->net_netmask = DHCP_Info.netmask;
-			net->net_gateway = DHCP_Info.router_ipaddress;
-			net->net_my_ip_addr = DHCP_Info.my_ipaddress;
+			net->net_netmask = net->DHCP_Info->netmask;
+			net->net_gateway = net->DHCP_Info->router_ipaddress;
+			net->net_my_ip_addr = net->DHCP_Info->my_ipaddress;
 			net->net_is_configured = 1;
 			net->net_is_ready = 1;
 			for (i = 0; i < (DHCP_DNS_SLOTS); i++)
 			{
-				SET_IPv4_Addr(dns_ip, DHCP_Info.dns_address[i]);
+				SET_IPv4_Addr(dns_ip, net->DHCP_Info->dns_address[i]);
 				record_dns_server(&dns_ip, 0xFFFFFFFF, net);
 			}
 			break;
 		}
 
-		switch(dhcp_state)
+		switch(net->dhcp_state)
 		{
 		case DHCP_STATE_INIT_REBOOT:
-			dhcp_xid += OS_SYS_GET_TIME_TICKS();
-			dhcp_set_state(DHCP_STATE_INIT);
+			net->dhcp_xid += OS_SYS_GET_TIME_TICKS();
+			dhcp_set_state(net, DHCP_STATE_INIT);
 			dhcp_send_discover(net);
 			retry_time_ms = DHCP_RETRANSMIT_TIME_MS;
 			break;
@@ -720,37 +723,38 @@ void dhcp_negotiation(network_interface_t *net)
 		case DHCP_STATE_INIT:
 			if (retry_time_ms < delta_ms)
 			{
-				dhcp_set_state(DHCP_STATE_INIT);
+				dhcp_set_state(net, DHCP_STATE_INIT);
 				dhcp_resend_last(net);
 				retry_time_ms = (3 * retry_time_ms) / 2;
 			}
 			break;
 
 		case DHCP_STATE_SELECTING:
-			if (auto_config_check_if_arp_succeded(net))
+			res = check_arp_probe_conflict(net, net->DHCP_Info->my_ipaddress);
+			if (1 == res)  // ARP probing has successfully retrieved a MAC address that wasn't ours.
 			{
 #if defined(NETWORK_VERBOSE_DHCP)
 				if (0 != (network_verbose & NETWORK_VERBOSE_DHCP))
 				{
 					PUTS("DHCP Someone has the offered IP address.\r\n");
-					print_mac_address(arp_reply_mac_address.bytes, "ARP reply");
+					print_mac_address(net->arp_reply_mac_address.bytes, "ARP reply");
 				}
 #endif
-				dhcp_send_decline(net, &DHCP_Info, dhcp_xid);
+				dhcp_send_decline(net, net->DHCP_Info, net->dhcp_xid);
 				OS_SYS_MS_SLEEP(2000);
 				dhcp_resend_last(net);
 				OS_SYS_MS_SLEEP(10000);
-				dhcp_set_state(DHCP_STATE_INIT_REBOOT);
-			} else if ((OS_SYS_GET_TIME_TICKS() - last_arp_request_time) > OS_SYS_MS_TO_TICKS(1500))
+				dhcp_set_state(net, DHCP_STATE_INIT_REBOOT);
+			} else if ((OS_SYS_GET_TIME_TICKS() - net->last_arp_request_time) > OS_SYS_MS_TO_TICKS(1500))
 			{
 				// Resend the ARP probe from time to time.
-				send_arp_request(net, dhcp_msg_buffer, DHCP_Info.my_ipaddress, 0);
+				send_arp_request(net, dhcp_msg_buffer, net->DHCP_Info->my_ipaddress, 0);
 				retry_time_ms = DHCP_RETRANSMIT_TIME_MS; // We need to reset this somewhere.
 			} else if (retry_time_ms < delta_ms)
 			{
 				// No ARP reply, assume that the IP address is unused and request to lease it.
-				dhcp_set_state(DHCP_STATE_REQUESTING);
-				dhcp_send_request(net, &DHCP_Info, dhcp_xid);
+				dhcp_set_state(net, DHCP_STATE_REQUESTING);
+				dhcp_send_request(net, net->DHCP_Info, net->dhcp_xid);
 				retry_time_ms = DHCP_RETRANSMIT_TIME_MS;
 			}
 			break;
@@ -758,7 +762,7 @@ void dhcp_negotiation(network_interface_t *net)
 		case DHCP_STATE_REQUESTING:
 			if (retry_time_ms < delta_ms)
 			{
-				dhcp_set_state(DHCP_STATE_REQUESTING);
+				dhcp_set_state(net, DHCP_STATE_REQUESTING);
 				dhcp_resend_last(net);
 				retry_time_ms = (3 * retry_time_ms) / 2;
 			}
@@ -766,7 +770,7 @@ void dhcp_negotiation(network_interface_t *net)
 		}
 	}
 
-	if (DHCP_STATE_BOUND == dhcp_state)
+	if (DHCP_STATE_BOUND == net->dhcp_state)
 	{
 		print_ip4_address(net->net_my_ip_addr, "My leased ");
 	}
@@ -789,22 +793,22 @@ void dhcp_periodic(network_interface_t *net)
 	uint32_t now_s;
 
 	// Only do this if we actually have a leased IP address.
-	if (DHCP_STATE_BOUND == dhcp_state)
+	if (DHCP_STATE_BOUND == net->dhcp_state)
 	{
 		now = OS_SYS_GET_TIME_TICKS();
 		now_s = OS_SYS_TICKS_TO_SECONDS(now);
 
-		if ( ((DHCP_Info.lease_start + (DHCP_Info.lease_time / 2)) + DHCP_Info.periodic_spacing) < now_s )
+		if ( ((net->DHCP_Info->lease_start + (net->DHCP_Info->lease_time / 2)) + net->DHCP_Info->periodic_spacing) < now_s )
 		{
 #if defined(NETWORK_VERBOSE_DHCP)
 			if (0 != (network_verbose & NETWORK_VERBOSE_DHCP))
 			{
-				PRINTF("start=%8u, period=%8u, spacing=%8u, now_s=%8u\r\n", DHCP_Info.lease_start, DHCP_Info.lease_time, DHCP_Info.periodic_spacing, now_s);
+				PRINTF("start=%8u, period=%8u, spacing=%8u, now_s=%8u\r\n", net->DHCP_Info->lease_start, net->DHCP_Info->lease_time, net->DHCP_Info->periodic_spacing, now_s);
 				PUTS("Sending request to renew DHCP IP address lease.\r\n");
 			}
 #endif
-			dhcp_send_request(net, &DHCP_Info, dhcp_xid);
-			DHCP_Info.periodic_spacing += 20;
+			dhcp_send_request(net, net->DHCP_Info, net->dhcp_xid);
+			net->DHCP_Info->periodic_spacing += 20;
 		}
 	}
 }

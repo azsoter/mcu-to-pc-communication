@@ -36,11 +36,51 @@
 #include <arp_tables.h>
 #include <printing.h>
 
-// These are still global........
-// They only seem to be used by DHCP, perhaps rework and remove them later? **TODO**
-ip4_address_t arp_reply_ip_address = 0; // Set by the requester.
-ethernet_mac_address_t arp_reply_mac_address; // Set by processing the ARP packet.
-OS_SYS_Time last_arp_request_time = 0;
+// For locking access to some ARP related variables when we are probing during auto config (DHCP or APIPA).
+// There is only one master lock (not per interface).
+//
+OS_SYS_Semaphore arp_probe_lock;
+
+void lock_arp_probe_variables(void)
+{
+	OS_SYS_GETSEMAPHORE(arp_probe_lock, RTOS_TIMEOUT_FOREVER);
+}
+
+void unlock_arp_probe_variables(void)
+{
+	OS_SYS_POSTSEMAPHORE(arp_probe_lock);
+}
+
+// Check if the ARP probe has produced useful results.
+// Return values:
+// 0:  We got no response.
+// 1:  Some else has our IP address.
+// -1: The probe wasn't for the addresses passed to this function.
+//
+int check_arp_probe_conflict(const network_interface_t *net, ip4_address_t addr)
+{
+	int i;
+	int f1 = 0;
+	int f2 = 1;
+	int res;
+
+	lock_arp_probe_variables();
+		if (net->arp_reply_ip_address == addr)
+		{
+			for (i = 0; i < ETHERNET_MAC_ADDRESS_LENGTH; i++)
+			{
+				f1 = f1 || (0 != net->arp_reply_mac_address.bytes[i]);
+				f2 = f2 && (net->net_my_hw_addr.bytes[i] == net->arp_reply_mac_address.bytes[i]);
+			}
+			res = (f1 &!f2) ? 1 : 0; // Someone has the IP address, and it is not us.
+		}
+		else
+		{
+			res = -1; // We are not probing for the IPv4 address requested.
+		}
+	unlock_arp_probe_variables();
+	return res;
+}
 
 int create_arp_response(const network_interface_t *net, etharp_header_t *header, const uint8_t *target_mac, ip4_address_t target_ip)
 {
@@ -79,7 +119,7 @@ int create_arp_request(const network_interface_t *net, etharp_header_t *header, 
 	return 0;
 }
 
-int send_arp_request(const network_interface_t *net, uint8_t *buffer, uint32_t target_ip, uint32_t source_ip)
+int send_arp_request(network_interface_t *net, uint8_t *buffer, uint32_t target_ip, uint32_t source_ip)
 {
 	int res;
 	int i;
@@ -89,11 +129,13 @@ int send_arp_request(const network_interface_t *net, uint8_t *buffer, uint32_t t
 
 	arph = (etharp_header_t *)(buffer + net->net_hw_header_size);
 
-	arp_reply_ip_address = target_ip;
-	for (i = 0; i < 6; i++)
-	{
-		arp_reply_mac_address.bytes[i] = 0;
-	}
+	lock_arp_probe_variables();
+		net->arp_reply_ip_address = target_ip;
+		for (i = 0; i < 6; i++)
+		{
+			net->arp_reply_mac_address.bytes[i] = 0;
+		}
+	unlock_arp_probe_variables();
 
 	res = create_arp_request(net, arph, target_ip, source_ip);
 	if (0 != res)
@@ -113,7 +155,7 @@ int send_arp_request(const network_interface_t *net, uint8_t *buffer, uint32_t t
 	}
 #endif
 
-	last_arp_request_time = OS_SYS_GET_TIME_TICKS();
+	net->last_arp_request_time = OS_SYS_GET_TIME_TICKS();
 	return ethernet_transmit_data_packet_with_retries(net, buffer, sizeof(struct etharp_header) + net->net_hw_header_size, ETHERNET_BUFFER_FULL_RETRIES);
 }
 // ---------------------------------------------------------------------------------------------------
@@ -209,11 +251,12 @@ int process_arp(network_packet_info_t *np, struct etharp_header *header, int len
 			add_arp_table_entry_ipv4(sourceIP, (ethernet_mac_address_t *)(header->sha));
 		}
 
-		if (sourceIP == arp_reply_ip_address)
-		{
-			arp_reply_mac_address = *(ethernet_mac_address_t *)(header->sha);
-		}
-
+		lock_arp_probe_variables();
+			if (sourceIP == np->net->arp_reply_ip_address)
+			{
+				np->net->arp_reply_mac_address = *(ethernet_mac_address_t *)(header->sha);
+			}
+		unlock_arp_probe_variables();
 		break;
 	default:
 #if defined(NETWORK_VERBOSE)
@@ -225,6 +268,12 @@ int process_arp(network_packet_info_t *np, struct etharp_header *header, int len
 		break;
 	}
 	return -1;
+}
+
+int arp_init(void)
+{
+	OS_SYS_CREATESEMAPHORE(arp_probe_lock, 1);
+	return 0;
 }
 #endif // NETWORK_IPV4_SUPPORTED && NETWORK_ETHERNET_SUPPORTED
 

@@ -51,7 +51,6 @@ extern "C" {
 #define AUTO_IP_RATE_LIMIT_INTERVAL 60000 // ms  (delay between successive attempts)
 #define AUTO_IP_DEFEND_INTERVAL     10000 // ms  (minimum interval between defensive ARPs).
 
-extern int auto_config_check_if_arp_succeded(const network_interface_t *net);
 extern void auto_config_link_local_ipv4(network_interface_t *net);
 
 #endif // #if defined(NETWORK_ETHERNET_SUPPORTED) && defined(NETWORK_IPV4_SUPPORTED)

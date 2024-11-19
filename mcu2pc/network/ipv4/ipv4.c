@@ -499,6 +499,10 @@ int ipv4_init_interface(network_interface_t *net)
 
 int ipv4_init(void)
 {
+#if defined(NETWORK_ETHERNET_SUPPORTED)
+	return arp_init();
+#else
 	return 0;
+#endif
 }
 #endif

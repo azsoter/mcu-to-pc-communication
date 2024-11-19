@@ -38,20 +38,6 @@
 #include <managed_buffers.h>
 #include <apipa.h>
 
-int auto_config_check_if_arp_succeded(const network_interface_t *net)
-{
-	int i, f1, f2;
-	f1 = 0;
-	f2 = 1;
-	for (i = 0; i < ETHERNET_MAC_ADDRESS_LENGTH; i++)
-	{
-		f1 = f1 || (0 != arp_reply_mac_address.bytes[i]);
-		f2 = f2 && (net->net_my_hw_addr.bytes[i] == arp_reply_mac_address.bytes[i]);
-	}
-
-	return (f1 &!f2); // Someone has the IP address, and it is not us.
-}
-
 // Fall back if DHCP fails or missing.
 // https://en.wikipedia.org/wiki/Link-local_address#IPv4
 void auto_config_link_local_ipv4(network_interface_t *net)
@@ -59,7 +45,7 @@ void auto_config_link_local_ipv4(network_interface_t *net)
 	ip4_address_t candidate_ip = IP4_ADDRESS(169, 254, 1, 1);
 	uint32_t dly;
 	buffer_header_t *mb;
-	int i;
+	int i, res;
 
 	if (0 == net)
 	{
@@ -84,7 +70,17 @@ void auto_config_link_local_ipv4(network_interface_t *net)
 			send_arp_request(net, mb->buffer, candidate_ip, 0);
 
 			OS_SYS_DELAY(dly); // This should be randomized.
-			if (auto_config_check_if_arp_succeded(net))
+			res = check_arp_probe_conflict(net, candidate_ip);
+
+			if (-1 == res)
+			{
+				 // Something went wrong with the last probe.
+				 // Just continue probing, but don't count this round.
+				i -= 1;
+				continue;
+			}
+
+			if (1 == res) // ARP probing has successfully retrieved a MAC address that wasn't ours.
 			{
 				candidate_ip = (candidate_ip & 0xFFFF0000) | ((candidate_ip & 0xFFFF) + ((OS_SYS_GET_TIME_TICKS()) & 3) + 1);
 
@@ -107,6 +103,7 @@ void auto_config_link_local_ipv4(network_interface_t *net)
 			}
 		}
 
+		// ARP probing has failed repeatedly. IPv4 address is available, so use it.
 		net->net_my_ip_addr = candidate_ip;
 		net->net_netmask = 0xFFFF0000;
 		net->net_gateway = 0;

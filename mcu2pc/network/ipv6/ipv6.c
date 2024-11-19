@@ -63,7 +63,7 @@ const ip6_address_t ipv6_mdns_ll  = { { 0xff, 0x02, 0, 0,  0, 0, 0, 0,  0, 0, 0,
 // https://tools.ietf.org/html/rfc4861
 
 // For locking router/gateway status updates based on router advertisement / NDP and periodic housekeeping.
-// While most field are only update in one task, some may need updates from both.
+// While most field are only updated in one task, some may need updates from both.
 // Just use a master lock (not a fine grained one).
 OS_SYS_Semaphore ipv6_router_update_lock;
 

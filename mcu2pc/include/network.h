@@ -235,6 +235,10 @@ enum network_interface_type
 	NetIF_PPP		= 3
 };
 
+#if defined(NETWORK_IPV4_SUPPORTED) && defined(NETWORK_IPV4_DHCP_SUPPORTED) && defined(NETWORK_ETHERNET_SUPPORTED)
+typedef struct dhcp_info dhcp_info_t;
+#endif
+
 struct network_interface
 {
 	char					net_name[8];	// Human readable name for the interface (for debugging prints, etc.)
@@ -247,6 +251,17 @@ struct network_interface
 	ip4_address_t			net_my_ip_addr;
 	ip4_address_t			net_netmask;
 	ip4_address_t			net_gateway;
+#if defined(NETWORK_ETHERNET_SUPPORTED) && !defined(USE_STATIC_IP)
+	ip4_address_t			arp_reply_ip_address;
+	ethernet_mac_address_t	arp_reply_mac_address;
+	OS_SYS_Time				last_arp_request_time;
+#if defined(NETWORK_IPV4_DHCP_SUPPORTED)
+	OS_SYS_Time				dhcp_last_state_transition_time;
+	uint32_t				dhcp_xid;
+	dhcp_info_t				*DHCP_Info;
+	uint8_t					dhcp_state;
+#endif
+#endif
 #endif
 #if defined(NETWORK_IPV6_SUPPORTED)
 	ipv6_router_information_t 	net_ipv6_gateway;
@@ -356,9 +371,6 @@ extern struct network_statistics NetStats;
 
 extern network_interface_t LoopBackInterface;
 
-extern ethernet_mac_address_t arp_reply_mac_address; // For ARP-ing for other machines.
-extern OS_SYS_Time last_arp_request_time; // The time when the last ARP request / probe was sent.
-
 #if defined(NETWORK_SOFTWARE_CHECKSUMS)
 extern uint16_t in_checksum(uint8_t *addr, uint16_t count);
 extern uint16_t in_checksum_acc(uint16_t acc, uint8_t *addr, uint16_t count);
@@ -377,7 +389,12 @@ extern int is_loopback_address(const ip_address_t *ip);
 extern int create_udp_header(const network_packet_info_t *np, struct udp_header *oh, uint16_t length);
 extern int add_ip_and_hardware_headers(uint8_t *buffer, network_packet_info_t *np, uint16_t length);
 extern int add_all_headers_for_udp(uint8_t *buffer, network_packet_info_t *np, uint16_t length);
-extern int send_arp_request(const network_interface_t *net, uint8_t *buffer, uint32_t target_ip, uint32_t source_ip);
+
+#if defined(NETWORK_IPV4_SUPPORTED) && defined(NETWORK_ETHERNET_SUPPORTED)
+extern int send_arp_request(network_interface_t *net, uint8_t *buffer, uint32_t target_ip, uint32_t source_ip);
+extern int check_arp_probe_conflict(const network_interface_t *net, ip4_address_t addr);
+extern int arp_init(void);
+#endif
 
 // This function must be defined in the application code, to handle any 'raw' UDP traffic (mot using the socket interface).
 extern int process_udp_datagram(network_packet_info_t *np, uint8_t *input, int length, uint8_t *output, int output_length);
