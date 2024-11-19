@@ -19,7 +19,7 @@ extern "C" {
 #if defined(NETWORK_ETHERNET_SUPPORTED)
 extern int get_destination_ethernet_address(ip4_address_t ipaddress, ethernet_mac_address_t *mac);
 extern void add_arp_table_entry_ipv4(ip4_address_t ip4address, const ethernet_mac_address_t *mac);
-extern int arp_request_hardware_address(const network_interface_t *net, uint32_t target_ip, uint32_t source_ip);
+extern int arp_request_hardware_address(network_interface_t *net, uint32_t target_ip, uint32_t source_ip);
 extern int fill_in_destination_hardware_address(network_packet_info_t *np, uint32_t timeout_ms);
 extern int arp_tables_init(void);
 #endif // NETWORK_ETHERNET_SUPPORTED

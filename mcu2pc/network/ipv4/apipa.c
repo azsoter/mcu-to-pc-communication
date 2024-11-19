@@ -44,19 +44,11 @@ void auto_config_link_local_ipv4(network_interface_t *net)
 {
 	ip4_address_t candidate_ip = IP4_ADDRESS(169, 254, 1, 1);
 	uint32_t dly;
-	buffer_header_t *mb;
 	int i, res;
 
 	if (0 == net)
 	{
 		return;
-	}
-
-	mb = GetPooledBuffer(OS_SYS_TIMEOUT_FOREVER);
-
-	if (0 == mb)
-	{
-		return; // Could not grab a buffer.
 	}
 
 	while (0 == net->net_is_configured)
@@ -67,7 +59,7 @@ void auto_config_link_local_ipv4(network_interface_t *net)
 		print_ip4_address(candidate_ip, "Autoconf probing for");
 		for (i = 0; i < AUTO_IP_PROBE_NUM; i++)
 		{
-			send_arp_request(net, mb->buffer, candidate_ip, 0);
+			send_arp_request(net, candidate_ip, 0);
 
 			OS_SYS_DELAY(dly); // This should be randomized.
 			res = check_arp_probe_conflict(net, candidate_ip);
@@ -109,15 +101,13 @@ void auto_config_link_local_ipv4(network_interface_t *net)
 		net->net_gateway = 0;
 		net->net_is_configured = 1;
 
-		send_arp_request(net, mb->buffer, net->net_my_ip_addr, net->net_my_ip_addr);
-		send_arp_request(net, mb->buffer, net->net_my_ip_addr, net->net_my_ip_addr);
+		send_arp_request(net, net->net_my_ip_addr, net->net_my_ip_addr);
+		send_arp_request(net, net->net_my_ip_addr, net->net_my_ip_addr);
 		OS_SYS_MS_SLEEP(AUTO_IP_ANNOUNCE_INTERVAL);
-		send_arp_request(net, mb->buffer, net->net_my_ip_addr, net->net_my_ip_addr);
+		send_arp_request(net, net->net_my_ip_addr, net->net_my_ip_addr);
 	}
 
-	ReleasePooledBuffer(mb, OS_SYS_TIMEOUT_FOREVER);
 	net->net_is_ready = 1;
 	print_ip4_address(net->net_my_ip_addr,"Autoconf link local");
 }
-
 #endif

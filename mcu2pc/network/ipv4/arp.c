@@ -119,15 +119,20 @@ int create_arp_request(const network_interface_t *net, etharp_header_t *header, 
 	return 0;
 }
 
-int send_arp_request(network_interface_t *net, uint8_t *buffer, uint32_t target_ip, uint32_t source_ip)
+PACKED_STRUCTURE(struct arp_packet
+{
+	struct ethernet_header eh;
+	struct etharp_header   arph;
+
+});
+
+int send_arp_request(network_interface_t *net, uint32_t target_ip, uint32_t source_ip)
 {
 	int res;
 	int i;
-	etharp_header_t *arph;
+	struct arp_packet ap = { 0 };
 
 	OS_SYS_ASSERT(0 != net); // Sanity check.
-
-	arph = (etharp_header_t *)(buffer + net->net_hw_header_size);
 
 	lock_arp_probe_variables();
 		net->arp_reply_ip_address = target_ip;
@@ -137,26 +142,27 @@ int send_arp_request(network_interface_t *net, uint8_t *buffer, uint32_t target_
 		}
 	unlock_arp_probe_variables();
 
-	res = create_arp_request(net, arph, target_ip, source_ip);
+	res = create_arp_request(net, &(ap.arph), target_ip, source_ip);
 	if (0 != res)
 	{
 		return res;
 	}
 
-	create_ethernet_header(net, buffer, ETHERTYPE_ARP, 0, 1);
+	create_ethernet_header(net, &ap, ETHERTYPE_ARP, 0, 1);
 
 #if defined(NETWORK_VERBOSE_ARP)
 	if (0 != (network_verbose & NETWORK_VERBOSE_ARP))
 	{
 		PUTS("Sending ARP Request:\r\n");
-		print_ethernet_header(buffer);
-		print_arp_packet(arph);
-		HEXDUMP(buffer, sizeof(struct etharp_header) + net->net_hw_header_size);
+		print_ethernet_header(&ap);
+		print_arp_packet(&(ap.arph));
+		HEXDUMP(&ap, sizeof(ap));
 	}
 #endif
 
 	net->last_arp_request_time = OS_SYS_GET_TIME_TICKS();
-	return ethernet_transmit_data_packet_with_retries(net, buffer, sizeof(struct etharp_header) + net->net_hw_header_size, ETHERNET_BUFFER_FULL_RETRIES);
+	//return ethernet_transmit_data_packet_with_retries(net, buffer, sizeof(struct etharp_header) + net->net_hw_header_size, ETHERNET_BUFFER_FULL_RETRIES);
+	return ethernet_transmit_data_packet_with_retries(net, (uint8_t *)&ap, sizeof(ap), ETHERNET_BUFFER_FULL_RETRIES);
 }
 // ---------------------------------------------------------------------------------------------------
 int process_arp(network_packet_info_t *np, struct etharp_header *header, int length, uint8_t *output, int output_length)

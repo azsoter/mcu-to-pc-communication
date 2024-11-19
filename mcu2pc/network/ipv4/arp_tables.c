@@ -178,13 +178,11 @@ void add_arp_table_entry_ipv4(ip4_address_t ip4address, const ethernet_mac_addre
 #if defined(NETWORK_IPV4_SUPPORTED)
 OS_SYS_Semaphore ArpBufferLock;
 
-DATA_ALIGN4(uint8_t arp_transmit_buffer[NETWORK_SPACE_NEEDED_FOR_HW_HEADERS + sizeof(etharp_header_t)]);
-
-int arp_request_hardware_address(const network_interface_t *net, uint32_t target_ip, uint32_t source_ip)
+int arp_request_hardware_address(network_interface_t *net, uint32_t target_ip, uint32_t source_ip)
 {
 	int res;
 	OS_SYS_GETSEMAPHORE(ArpBufferLock, RTOS_TIMEOUT_FOREVER);
-	res = send_arp_request(net, arp_transmit_buffer, target_ip, source_ip);
+	res = send_arp_request(net, target_ip, source_ip);
 	OS_SYS_POSTSEMAPHORE(ArpBufferLock);
 	return res;
 }

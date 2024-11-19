@@ -108,7 +108,7 @@ void print_dhcp(dhcp_header_t *dhcp)
 
 }
 #endif
-char *dhcp_state_names[5] = { "INIT-REBOOT", "INIT", "SELECTING", "REQUESTING", "BOUND"};
+const char *dhcp_state_names[5] = { "INIT-REBOOT", "INIT", "SELECTING", "REQUESTING", "BOUND"};
 void print_dhcp_state(network_interface_t *net)
 {
 	PRINTF("dhcp_state = 0x%02x (%s)\r\n", net->dhcp_state, dhcp_state_names[net->dhcp_state]);
@@ -592,7 +592,7 @@ int process_dhcp_packet(network_packet_info_t *np, dhcp_header_t *dhcph, int len
 			}
 #endif
 			*(np->net->DHCP_Info) = info;
-			send_arp_request(np->net, output, info.my_ipaddress, 0);
+			send_arp_request(np->net, info.my_ipaddress, 0);
 			// SendArpRequest(output, info.my_ipaddress, 0);
 			dhcp_set_state(np->net, DHCP_STATE_SELECTING);
 
@@ -748,7 +748,7 @@ void dhcp_negotiation(network_interface_t *net)
 			} else if ((OS_SYS_GET_TIME_TICKS() - net->last_arp_request_time) > OS_SYS_MS_TO_TICKS(1500))
 			{
 				// Resend the ARP probe from time to time.
-				send_arp_request(net, dhcp_msg_buffer, net->DHCP_Info->my_ipaddress, 0);
+				send_arp_request(net, net->DHCP_Info->my_ipaddress, 0);
 				retry_time_ms = DHCP_RETRANSMIT_TIME_MS; // We need to reset this somewhere.
 			} else if (retry_time_ms < delta_ms)
 			{

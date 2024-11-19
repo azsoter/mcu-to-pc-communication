@@ -391,7 +391,7 @@ extern int add_ip_and_hardware_headers(uint8_t *buffer, network_packet_info_t *n
 extern int add_all_headers_for_udp(uint8_t *buffer, network_packet_info_t *np, uint16_t length);
 
 #if defined(NETWORK_IPV4_SUPPORTED) && defined(NETWORK_ETHERNET_SUPPORTED)
-extern int send_arp_request(network_interface_t *net, uint8_t *buffer, uint32_t target_ip, uint32_t source_ip);
+extern int send_arp_request(network_interface_t *net, uint32_t target_ip, uint32_t source_ip);
 extern int check_arp_probe_conflict(const network_interface_t *net, ip4_address_t addr);
 extern int arp_init(void);
 #endif
