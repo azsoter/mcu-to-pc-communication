@@ -39,6 +39,7 @@
 #include <apipa.h>
 #include <printing.h>
 #include <os_sys.h>
+#include <managed_buffers.h>
 
 #if defined(NETWORK_DNS_SUPPORT)
 #include <dns_internal.h>
@@ -155,7 +156,7 @@ static int dhcp_check_magic_cookie(dhcp_header_t *dhcph)
 	return ((99 == dhcph->options[0]) && (130 == dhcph->options[1]) && (83 == dhcph->options[2]) && (99 == dhcph->options[3]));
 }
 
-int build_dhcp_discover_message(network_interface_t *net, dhcp_header_t *dhcph)
+static int build_dhcp_discover_message(network_interface_t *net, dhcp_header_t *dhcph)
 {
 	int i;
 	uint8_t cnt;
@@ -208,7 +209,7 @@ int build_dhcp_discover_message(network_interface_t *net, dhcp_header_t *dhcph)
 	return (p - (uint8_t *)dhcph);
 }
 
-int build_dhcp_request_message(dhcp_header_t *dhcph, dhcp_info_t *info, uint32_t xid, const ethernet_mac_address_t *my_mac_addr)
+static int build_dhcp_request_message(dhcp_header_t *dhcph, dhcp_info_t *info, uint32_t xid, const ethernet_mac_address_t *my_mac_addr)
 {
 	int i;
 	uint8_t *p;
@@ -263,7 +264,7 @@ int build_dhcp_request_message(dhcp_header_t *dhcph, dhcp_info_t *info, uint32_t
 	return (p - (uint8_t *)dhcph);
 }
 
-int build_dhcp_decline_message(dhcp_header_t *dhcph, dhcp_info_t *info, uint32_t xid, const ethernet_mac_address_t *my_mac_addr)
+static int build_dhcp_decline_message(dhcp_header_t *dhcph, dhcp_info_t *info, uint32_t xid, const ethernet_mac_address_t *my_mac_addr)
 {
 	int i;
 	uint8_t *p;
@@ -310,12 +311,7 @@ int build_dhcp_decline_message(dhcp_header_t *dhcph, dhcp_info_t *info, uint32_t
 	return (p - (uint8_t *)dhcph);
 }
 
-#define DHCP_BUFFER_SIZE (NETWORK_SPACE_NEEDED_FOR_HW_HEADERS + NETWORK_SPACE_NEEDED_FOR_IP4_HEADERS + sizeof(udp_header_t) + sizeof(dhcp_header_t))
-
-DATA_ALIGN4(uint8_t dhcp_msg_buffer[DHCP_BUFFER_SIZE]);
-int dhcp_msg_buffer_data_length = 0;
-
-int dhcp_add_broadcast_network_headers(network_interface_t *net, uint8_t *buffer)
+static int dhcp_add_broadcast_network_headers(network_interface_t *net, uint8_t *buffer)
 {
 	int i;
 	network_packet_info_t npi = { 0 };
@@ -337,50 +333,50 @@ int dhcp_add_broadcast_network_headers(network_interface_t *net, uint8_t *buffer
 	return add_all_headers_for_udp(buffer, &npi, sizeof(dhcp_header_t));
 }
 
-int dhcp_send_discover(network_interface_t *net)
+int dhcp_send_discover(network_interface_t *net, buffer_header_t *mb)
 {
 	int len =  sizeof(dhcp_header_t);
-	dhcp_header_t *dhcph = (dhcp_header_t *)(dhcp_msg_buffer + net->net_hw_header_size + net->net_ip4_header_size + net->net_udp_header_size);
+	dhcp_header_t *dhcph = (dhcp_header_t *)(mb->data + net->net_hw_header_size + net->net_ip4_header_size + net->net_udp_header_size);
 	build_dhcp_discover_message(net, dhcph);
-	len += dhcp_add_broadcast_network_headers(net, dhcp_msg_buffer);
+	len += dhcp_add_broadcast_network_headers(net, mb->data);
 #if defined(NETWORK_VERBOSE_DHCP)
 	if (0 != (network_verbose & NETWORK_VERBOSE_DHCP))
 	{
 		PUTS("\r\ndhcp send discover:\r\n");
-		print_all_low_level_headers(net, dhcp_msg_buffer);
+		print_all_low_level_headers(net, mb->data);
 		print_dhcp(dhcph);
 	}
 #endif
 
-	dhcp_msg_buffer_data_length = len;
-	return ethernet_transmit_data_packet_with_retries(net, dhcp_msg_buffer, len, ETHERNET_BUFFER_FULL_RETRIES);
+	mb->data_length = len;
+	return ethernet_transmit_data_packet_with_retries(net, mb->data, len, ETHERNET_BUFFER_FULL_RETRIES);
 }
 
-int dhcp_send_request(network_interface_t *net, dhcp_info_t *info, uint32_t xid)
+int dhcp_send_request(network_interface_t *net, buffer_header_t *mb, dhcp_info_t *info, uint32_t xid)
 {
 	int len =  sizeof(dhcp_header_t);
-	dhcp_header_t *dhcph = (dhcp_header_t *)(dhcp_msg_buffer + net->net_hw_header_size + net->net_ip4_header_size + net->net_udp_header_size);
+	dhcp_header_t *dhcph = (dhcp_header_t *)(mb->data + net->net_hw_header_size + net->net_ip4_header_size + net->net_udp_header_size);
 	build_dhcp_request_message(dhcph, info, xid, &(net->net_my_hw_addr));
-	len += dhcp_add_broadcast_network_headers(net, dhcp_msg_buffer);
+	len += dhcp_add_broadcast_network_headers(net, mb->data);
 #if defined(NETWORK_VERBOSE_DHCP)
 	if (0 != (network_verbose & NETWORK_VERBOSE_DHCP))
 	{
 		PUTS("\r\ndhcp send request:\r\n");
-		print_all_low_level_headers(net, dhcp_msg_buffer);
+		print_all_low_level_headers(net, mb->data);
 		print_dhcp(dhcph);
 	}
 #endif
 
 	//return EthTransmitDataPacket(net, dhcp_msg_buffer, sizeof(dhcp_msg_buffer));
-	dhcp_msg_buffer_data_length = len;
-	return ethernet_transmit_data_packet_with_retries(net, dhcp_msg_buffer, len, ETHERNET_BUFFER_FULL_RETRIES);
+	mb->data_length = len;
+	return ethernet_transmit_data_packet_with_retries(net, mb->data, len, ETHERNET_BUFFER_FULL_RETRIES);
 }
 
-int dhcp_send_decline(network_interface_t *net, dhcp_info_t *info, uint32_t xid)
+int dhcp_send_decline(network_interface_t *net, buffer_header_t *mb, dhcp_info_t *info, uint32_t xid)
 {
 	int i;
 	int len =  sizeof(dhcp_header_t);
-	dhcp_header_t *dhcph = (dhcp_header_t *)(dhcp_msg_buffer + net->net_hw_header_size + net->net_ip4_header_size + net->net_udp_header_size);
+	dhcp_header_t *dhcph = (dhcp_header_t *)(mb->data + net->net_hw_header_size + net->net_ip4_header_size + net->net_udp_header_size);
 	network_packet_info_t npi = { 0 };
 
 	build_dhcp_decline_message(dhcph, info, xid, &(net->net_my_hw_addr));
@@ -400,26 +396,25 @@ int dhcp_send_decline(network_interface_t *net, dhcp_info_t *info, uint32_t xid)
 	npi.peer_port = DHCP_SERVER_PORT;
 	npi.our_port  = DHCP_CLIENT_PORT;
 
-	len += add_all_headers_for_udp(dhcp_msg_buffer, &npi, sizeof(dhcp_header_t));
+	len += add_all_headers_for_udp(mb->data, &npi, sizeof(dhcp_header_t));
 
 #if defined(NETWORK_VERBOSE_DHCP)
 	if (0 != (network_verbose & NETWORK_VERBOSE_DHCP))
 	{
 		PUTS("\r\ndhcp send decline:\r\n");
-		print_all_low_level_headers(net, dhcp_msg_buffer);
+		print_all_low_level_headers(net, mb->data);
 		print_dhcp(dhcph);
 	}
 #endif
 
-	// return EthTransmitDataPacket(net, dhcp_msg_buffer, sizeof(dhcp_msg_buffer));
-	dhcp_msg_buffer_data_length = len;
-	return ethernet_transmit_data_packet_with_retries(net, dhcp_msg_buffer, len, ETHERNET_BUFFER_FULL_RETRIES);
+	mb->data_length = len;
+	return ethernet_transmit_data_packet_with_retries(net, mb->data, len, ETHERNET_BUFFER_FULL_RETRIES);
 }
 
-int dhcp_resend_last(network_interface_t *net)
+int dhcp_resend_last(network_interface_t *net, buffer_header_t *mb)
 {
 	//return EthTransmitDataPacket(net, dhcp_msg_buffer, sizeof(dhcp_msg_buffer));
-	return ethernet_transmit_data_packet_with_retries(net, dhcp_msg_buffer, dhcp_msg_buffer_data_length, ETHERNET_BUFFER_FULL_RETRIES);
+	return ethernet_transmit_data_packet_with_retries(net, mb->data, mb->data_length, ETHERNET_BUFFER_FULL_RETRIES);
 }
 // ========================================= Incoming Stuff =========================================================================
 void dhcp_parse_options(const uint8_t *options, int length, dhcp_info_t *info, uint8_t *message_type)
@@ -648,6 +643,7 @@ void dhcp_negotiation(network_interface_t *net)
 	OS_SYS_Time giveup_time = t + timeout;
 	uint32_t delta_ms;
 	uint32_t retry_time_ms;
+	buffer_header_t *mb;
 	int res;
 #if defined(NETWORK_DNS_SUPPORT)
 	ip_address_t dns_ip;
@@ -664,6 +660,14 @@ void dhcp_negotiation(network_interface_t *net)
 	net->net_gateway = 0;
 
 	if (0 == net->DHCP_Info)
+	{
+		auto_config_link_local_ipv4(net);
+		return;
+	}
+
+	mb = GetPooledBuffer(OS_SYS_TIMEOUT_FOREVER);
+
+	if (0 == mb)
 	{
 		auto_config_link_local_ipv4(net);
 		return;
@@ -716,7 +720,7 @@ void dhcp_negotiation(network_interface_t *net)
 		case DHCP_STATE_INIT_REBOOT:
 			net->dhcp_xid += OS_SYS_GET_TIME_TICKS();
 			dhcp_set_state(net, DHCP_STATE_INIT);
-			dhcp_send_discover(net);
+			dhcp_send_discover(net, mb);
 			retry_time_ms = DHCP_RETRANSMIT_TIME_MS;
 			break;
 
@@ -724,7 +728,7 @@ void dhcp_negotiation(network_interface_t *net)
 			if (retry_time_ms < delta_ms)
 			{
 				dhcp_set_state(net, DHCP_STATE_INIT);
-				dhcp_resend_last(net);
+				dhcp_resend_last(net, mb);
 				retry_time_ms = (3 * retry_time_ms) / 2;
 			}
 			break;
@@ -740,9 +744,9 @@ void dhcp_negotiation(network_interface_t *net)
 					print_mac_address(net->arp_reply_mac_address.bytes, "ARP reply");
 				}
 #endif
-				dhcp_send_decline(net, net->DHCP_Info, net->dhcp_xid);
+				dhcp_send_decline(net, mb, net->DHCP_Info, net->dhcp_xid);
 				OS_SYS_MS_SLEEP(2000);
-				dhcp_resend_last(net);
+				dhcp_resend_last(net, mb);
 				OS_SYS_MS_SLEEP(10000);
 				dhcp_set_state(net, DHCP_STATE_INIT_REBOOT);
 			} else if ((OS_SYS_GET_TIME_TICKS() - net->last_arp_request_time) > OS_SYS_MS_TO_TICKS(1500))
@@ -754,7 +758,7 @@ void dhcp_negotiation(network_interface_t *net)
 			{
 				// No ARP reply, assume that the IP address is unused and request to lease it.
 				dhcp_set_state(net, DHCP_STATE_REQUESTING);
-				dhcp_send_request(net, net->DHCP_Info, net->dhcp_xid);
+				dhcp_send_request(net, mb, net->DHCP_Info, net->dhcp_xid);
 				retry_time_ms = DHCP_RETRANSMIT_TIME_MS;
 			}
 			break;
@@ -763,12 +767,14 @@ void dhcp_negotiation(network_interface_t *net)
 			if (retry_time_ms < delta_ms)
 			{
 				dhcp_set_state(net, DHCP_STATE_REQUESTING);
-				dhcp_resend_last(net);
+				dhcp_resend_last(net, mb);
 				retry_time_ms = (3 * retry_time_ms) / 2;
 			}
 			break;
 		}
 	}
+
+	ReleasePooledBuffer(mb, OS_SYS_TIMEOUT_FOREVER);
 
 	if (DHCP_STATE_BOUND == net->dhcp_state)
 	{
@@ -791,6 +797,7 @@ void dhcp_periodic(network_interface_t *net)
 {
 	OS_SYS_Time now;
 	uint32_t now_s;
+	buffer_header_t *mb;
 
 	// Only do this if we actually have a leased IP address.
 	if (DHCP_STATE_BOUND == net->dhcp_state)
@@ -807,7 +814,12 @@ void dhcp_periodic(network_interface_t *net)
 				PUTS("Sending request to renew DHCP IP address lease.\r\n");
 			}
 #endif
-			dhcp_send_request(net, net->DHCP_Info, net->dhcp_xid);
+			mb = GetPooledBuffer(OS_SYS_TIMEOUT_FOREVER);
+			if (0 != mb)
+			{
+				dhcp_send_request(net, mb, net->DHCP_Info, net->dhcp_xid);
+			}
+			ReleasePooledBuffer(mb, OS_SYS_TIMEOUT_FOREVER);
 			net->DHCP_Info->periodic_spacing += 20;
 		}
 	}

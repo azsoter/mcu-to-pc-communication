@@ -35,7 +35,6 @@
 #include <network.h>
 #include <ipv4.h>
 #include <os_sys.h>
-#include <managed_buffers.h>
 #include <apipa.h>
 
 // Fall back if DHCP fails or missing.
