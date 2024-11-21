@@ -31,6 +31,9 @@
 #include <string.h>
 #include <ctype.h>
 #include <dns_internal.h>
+#include <api_error.h>
+#include <managed_buffers.h>
+#include <buffer_utilities.h>
 
 // Skip a name that is encoded as a series of labels (count + characters).
 // DNS Labels are at most 63 characters long.
@@ -210,6 +213,110 @@ int dns_label_to_hex_digit(const uint8_t *p)
 
 	return isdigit(c) ? c - '0' : 10 + (toupper(c) - 'A');
 }
+// -------------------------------------------------------------------------------------------------------------------
+int dns_domain_name_to_labels(uint8_t *p, const char *host_name, const char *end)
+{
+	uint8_t c;
+	uint8_t *start = p;
+	uint8_t *cnt;
+
+	if ((end <= host_name) || (0 == host_name) || (0 == p))
+	{
+		return API_EINVAL;
+	}
+
+	if ((DNS_MAX_DOMAIN_NAME_LENGTH) <= (end - host_name)) // We do need an extra byte when encode a name as labels as opposed to dotted, hence the <=.
+	{
+		return API_ENAMETOOLONG;
+	}
+
+	cnt = p;
+	*p++ = 0;
+
+	while(host_name < end)
+	{
+		c = (uint8_t)(*host_name++);
+
+		if ('.' != c)
+		{
+			*p++ = c;
+			*cnt += 1;
+
+			if (63 < *cnt) // DNS label length is restricted to 63 characters.
+			{
+				return API_ENAMETOOLONG;
+			}
+		}
+		else
+		{
+			cnt = p;
+			*p++ = 0;
+		}
+	}
+
+	if (0 != *cnt)
+	{
+		*p++ = 0;
+	}
+
+	return p - start;
+}
+
+// ----------------------------------------------------------------------------------------------------------------------
+// Build a DNS request to resolve a host name.
+// Name is passed to it as a series of labels (i.e. it just needs to be copied to the query.
+//
+int build_dns_hostname_resolution_request(buffer_header_t *mb, uint16_t id, uint16_t query_type, const uint8_t *dns_domain_name, int name_length)
+{
+	dns_header_t *h;
+	int res;
+
+	if ((0 == mb) || (0 == dns_domain_name) || (0 >= name_length))
+	{
+		return -1;
+	}
+
+	h = (dns_header_t *) &(mb->data[mb->data_length]);
+	mb->data_length += sizeof(dns_header_t);
+	memset(h, 0, sizeof(dns_header_t));
+
+#if defined(DNS_VERBOSE)
+	PRINTF("%s: ID = 0x%04x\r\n", __FUNCTION__, id);
+#endif
+
+	h->id = htons(id);
+	h->qdcount = htons(1);
+	h->flags = htons(DNS_HEADER_RD);
+
+	res = Buffer_AppendBytes(mb, dns_domain_name, name_length);
+
+	if (0 > res)
+	{
+		return -1;
+	}
+
+	if (0 >= Buffer_AppendChar(mb, (uint8_t)(query_type >> 8)))
+	{
+		return -1;
+	}
+
+	if (0 >= Buffer_AppendChar(mb, (uint8_t)query_type))
+	{
+		return -1;
+	}
+
+	if (0 >= Buffer_AppendChar(mb, (uint8_t)((DNS_QCLASS_IN) >> 8)))
+	{
+		return -1;
+	}
+
+	if (0 >= Buffer_AppendChar(mb, (uint8_t)(DNS_QCLASS_IN)))
+	{
+		return -1;
+	}
+
+	return 0;
+}
 
 // -------------------------------------------------------------------------------------------------------------------
 // Create a response header.
@@ -229,4 +336,6 @@ int dns_append_response_header(uint8_t *p, uint16_t rr_type, uint16_t rr_class, 
 	*p++ = (uint8_t)data_length;
 	return DNS_ANSWER_HEADER_SIZE;
 }
+// ------------------------------------------------------------------------------------------------------------------
+
 #endif

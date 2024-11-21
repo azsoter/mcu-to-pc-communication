@@ -32,9 +32,9 @@ extern "C" {
 #endif
 
 #include <network_config.h>
+#include <network.h>
 
 #if defined(NETWORK_DNS_SUPPORT)
-#include <network.h>
 
 // Add a DNS server to the list of DNS servers.
 // Servers are specified by their IP address.
@@ -50,7 +50,12 @@ extern int dns_retrieve_host_IPvX_address(ip_address_t *host_ip, int ipv6_addr, 
 
 extern int dns_init(void);
 
-#endif
+#endif // NETWORK_DNS_SUPPORT
+
+#if defined(NETWORK_MDNS_SUPPORT)
+extern int mdns_retrieve_host_address(ip_address_t *host_ip, const char *hostname, size_t hostname_length, uint32_t query_timeout_ms);
+extern int mdns_init(void);
+#endif // NETWORK_MDNS_SUPPORT
 
 #ifdef __cplusplus
 }

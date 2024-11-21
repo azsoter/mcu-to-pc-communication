@@ -54,16 +54,8 @@ uint16_t dns_client_port = NETWORK_DNS_CLIENT_PORT;
 // The list of DNS servers we know about.
 dns_server_entry_t dns_servers[NETWORK_MAX_DNS_SERVERS];
 
-// The list of DNS queries that have not been answered yet.
-dns_hostname_query_record_t dns_outstanding_hostname_queries[NETWORK_DNS_MAX_OUTSTANDING_REQUEST];
-
-// Locks for the DNS and HOSTNAME lists.
-// We don't currently have a hostname cache, so the latter only locks the query list.
+// Locks for the DNS server list.
 OS_SYS_Semaphore dns_server_database_lock;
-OS_SYS_Semaphore dns_host_database_lock;
-
-// Semaphores to signal that a particular query has been answered.
-OS_SYS_Semaphore dns_query_event[NETWORK_DNS_MAX_OUTSTANDING_REQUEST];
 
 // Utility functions for the locks.
 //
@@ -75,16 +67,6 @@ void lock_dns_list(void)
 void unlock_dns_list(void)
 {
 	OS_SYS_POSTSEMAPHORE(dns_server_database_lock);
-}
-
-void lock_host_list(void)
-{
-	OS_SYS_GETSEMAPHORE(dns_host_database_lock, RTOS_TIMEOUT_FOREVER);
-}
-
-void unlock_host_list(void)
-{
-	OS_SYS_POSTSEMAPHORE(dns_host_database_lock);
 }
 
 // Mask in the bitmap representing the owners of a name server.
@@ -278,126 +260,20 @@ int retrieve_dns_server_by_index(int ix, dns_server_entry_t *entry)
 
 	return 0;
 }
-// ----------------------------------------------------------------------------------------------------------------------
-// Add a DNS name to a query that is being built as a series of labels with a count byte and characters.
-//
-int build_dns_name(buffer_header_t *mb, const char *host_name, const char *end)
-{
-	uint8_t c;
-	uint8_t *cnt = &(mb->data[mb->data_length]);
-
-	if (0 >= Buffer_AppendChar(mb, 0))
-	{
-		return -1;
-	}
-
-	while(host_name < end)
-	{
-		c = (uint8_t)(*host_name++);
-
-		if ('.' != c)
-		{
-			if (0 >= Buffer_AppendChar(mb, c))
-			{
-				return -1;
-			}
-			*cnt += 1;
-
-			if (63 < *cnt) // 'Label' length is restricted to 63 characters.
-			{
-				return -1;
-			}
-		}
-		else
-		{
-			cnt = &(mb->data[mb->data_length]);
-
-			if (0 >= Buffer_AppendChar(mb, 0))
-			{
-				return -1;
-			}
-		}
-	}
-
-	if (0 >= Buffer_AppendChar(mb, 0))
-	{
-		return -1;
-	}
-
-	return 0;
-}
-
-// Build a DNS request to resolve a host name.
-//
-int build_dns_hostname_resolution_request(buffer_header_t *mb, uint16_t id, uint16_t query_type, const char *hostname, const char *hostname_end)
-{
-	dns_header_t *h;
-	int res;
-
-	if ((0 == mb) || (0 == hostname) || (0 == hostname_end))
-	{
-		return -1;
-	}
-
-	h = (dns_header_t *) &(mb->data[mb->data_length]);
-	mb->data_length += sizeof(dns_header_t);
-	memset(h, 0, sizeof(dns_header_t));
-	h->id = htons(id);
-
-#if defined(DNS_VERBOSE)
-	PRINTF("%s: ID = 0x%04x\r\n", __FUNCTION__, id);
-#endif
-
-	h->qdcount = htons(1);
-	h->flags = htons(DNS_HEADER_RD);
-
-	res = build_dns_name(mb, hostname, hostname_end);
-
-	if (0 > res)
-	{
-		return -1;
-	}
-
-	if (0 >= Buffer_AppendChar(mb, (uint8_t)(query_type >> 8)))
-	{
-		return -1;
-	}
-
-	if (0 >= Buffer_AppendChar(mb, (uint8_t)query_type))
-	{
-		return -1;
-	}
-
-	if (0 >= Buffer_AppendChar(mb, (uint8_t)((DNS_QCLASS_IN) >> 8)))
-	{
-		return -1;
-	}
-
-	if (0 >= Buffer_AppendChar(mb, (uint8_t)(DNS_QCLASS_IN)))
-	{
-		return -1;
-	}
-
-	return 0;
-}
 
 // Build a query to resolve a host name and send it using the low-level UDP interface.
 //
-int send_dns_hostname_resolution_request(const ip_address_t *dns_ip,  uint16_t id, uint16_t query_type, const char *hostname, const char *hostname_end)
+int send_dns_hostname_resolution_request(const ip_address_t *dns_ip,  uint16_t id, uint16_t query_type, const uint8_t *dns_domain_name, int name_length)
 {
 	buffer_header_t *mb;
 	int res;
 	network_packet_info_t np = { 0 };
 
-	if ((0 == dns_ip) || (0 == hostname) || (0 == hostname_end))
+	if ((0 == dns_ip) || (0 == dns_domain_name) || (0 >= name_length))
 	{
 		return -1;
 	}
 
-	if (hostname_end <= hostname)
-	{
-		return -1;
-	}
 
 	if (IP_EQ((*dns_ip), IP_ADDRESS_ZERO))
 	{
@@ -429,7 +305,7 @@ int send_dns_hostname_resolution_request(const ip_address_t *dns_ip,  uint16_t i
 	mb->data = mb->buffer;
 	mb->data_length = np.payload_offset;
 
-	res = build_dns_hostname_resolution_request(mb, id, query_type, hostname, hostname_end);
+	res = build_dns_hostname_resolution_request(mb, id, query_type, dns_domain_name, name_length);
 
 	if (0 > res)
 	{
@@ -463,7 +339,7 @@ int dns_query_host_address(const ip_address_t *dns_ip, int ipv6_addr, const char
 	static uint16_t id = 0x1234;
 	uint16_t query_type;
 	int i;
-	int res;
+	int res, len;
 
 	if ((0 == dns_ip) || (0 == hostname))
 	{
@@ -475,7 +351,7 @@ int dns_query_host_address(const ip_address_t *dns_ip, int ipv6_addr, const char
 		return API_EINVAL;
 	}
 
-	if ((NETWORK_DNS_MAX_HOSTNAME_LENGTH) < hostname_length)
+	if ((DNS_MAX_DOMAIN_NAME_LENGTH) <= hostname_length) // We do need an extra byte when encode a name as labels as opposed to dotted, hence the <=.
 	{
 		return API_ENAMETOOLONG;
 	}
@@ -499,19 +375,28 @@ int dns_query_host_address(const ip_address_t *dns_ip, int ipv6_addr, const char
 
 	res = API_EBUSY;
 
-	lock_host_list();
+	dns_lock_host_list();
 		for (i = 0; i < (NETWORK_DNS_MAX_OUTSTANDING_REQUEST); i++)
 		{
 			if (0 == dns_outstanding_hostname_queries[i].id)
 			{
-				dns_outstanding_hostname_queries[i].id = ++id;
-				memcpy(dns_outstanding_hostname_queries[i].hostname, hostname, hostname_length);
-				dns_outstanding_hostname_queries[i].hostname[hostname_length] = 0;
+				id += 1;
+				if ((0 == id) || (0xFFFF == id))
+				{
+					id += 1;
+				}
+				dns_outstanding_hostname_queries[i].id = id;
+				len = dns_domain_name_to_labels(dns_outstanding_hostname_queries[i].domain_name, hostname, hostname + hostname_length);
+				if (0 >= len)  // This should never happen.
+				{
+					res = len;
+					continue;
+				}
 				dns_outstanding_hostname_queries[i].life_start = 0;
 				dns_outstanding_hostname_queries[i].lifetime = 0;
 				memset(&(dns_outstanding_hostname_queries[i].ip), 0, sizeof(ip_address_t));
 				OS_SYS_RESETSEMAPHORE(dns_query_event[i]);
-				res = send_dns_hostname_resolution_request(dns_ip,  id, query_type, hostname, hostname + hostname_length);
+				res = send_dns_hostname_resolution_request(dns_ip,  id, query_type, dns_outstanding_hostname_queries[i].domain_name, len);
 				if (0 == res)
 				{
 					res = i;
@@ -519,71 +404,13 @@ int dns_query_host_address(const ip_address_t *dns_ip, int ipv6_addr, const char
 				break;
 			}
 		}
-	unlock_host_list();
+	dns_unlock_host_list();
 
 	return res;
 }
 
-// This is a factor of the next function to get the host IP address out of an entry in the outstanding query list and
-// free up the slot so it can be reused.
-//
-static int dns_process_query_result(int ix, ip_address_t *host_ip, uint32_t query_timeout_ms)
-{
-	int done = 0;
-	int res;
-
-	res = OS_SYS_GETSEMAPHORE(dns_query_event[ix], OS_SYS_MS_TO_TICKS(query_timeout_ms));
-	// PRINTF("%s() res = %d\r\n", __FUNCTION__, res);
-
-	lock_host_list();
-		if (OS_SYS_RESULT_OK == res)
-		{
-			if (!IP_EQ(dns_outstanding_hostname_queries[ix].ip, IP_ADDRESS_ZERO))
-			{
-				*host_ip = dns_outstanding_hostname_queries[ix].ip;
-				done = 1;
-			}
-		}
-
-		memset(&(dns_outstanding_hostname_queries[ix]), 0, sizeof(dns_hostname_query_record_t)); // Always delete query.
-	unlock_host_list();
-
-	return done ? 0 : -1;
-}
-
-#if 0
-// Retrieve the IP address of a host from a particular name server.
-// If IPv6 is supported try to get the IPv6 address, if it fails, try to get an IPv4 address.
-//
-int dns_retrieve_host_address_from_server(ip_address_t *host_ip, const ip_address_t *dns_ip,
-		const char *hostname, size_t hostname_length, uint32_t query_timeout_ms)
-{
-	int res;
-#if defined(NETWORK_IPV6_SUPPORTED)
-		res = dns_query_host_address(dns_ip, 1, hostname, hostname_length);
-		if (0 <= res)
-		{
-			if (0 == dns_process_query_result(res, host_ip, query_timeout_ms))
-			{
-				return 0;
-			}
-		}
-#endif
-#if defined(NETWORK_IPV4_SUPPORTED)
-		res = dns_query_host_address(dns_ip, 0, hostname, hostname_length);
-		if (0 <= res)
-		{
-			if (0 == dns_process_query_result(res, host_ip, query_timeout_ms))
-			{
-				return 0;
-			}
-		}
-#endif
-		return -1;
-}
-#else
 int dns_retrieve_host_address_from_server(ip_address_t *host_ip, const ip_address_t *dns_ip, int ipv6_addr,
-		const char *hostname, size_t hostname_length, uint32_t query_timeout_ms)
+		                                  const char *hostname, size_t hostname_length, uint32_t query_timeout_ms)
 {
 	int res;
 
@@ -591,12 +418,11 @@ int dns_retrieve_host_address_from_server(ip_address_t *host_ip, const ip_addres
 
 	if (0 <= res)
 	{
-		res = dns_process_query_result(res, host_ip, query_timeout_ms);
+		res = dns_retrieve_query_result(res, host_ip, query_timeout_ms);
 	}
 
 	return res;
 }
-#endif
 
 // Retrieve the host's IP address from DNS iterating through all the name servers if necessary.
 // Prefer IPv6 addresses and use IPv4 as backup.
@@ -672,7 +498,7 @@ void dns_save_information_from_response(uint16_t id, const uint8_t *p, uint16_t 
 		return;
 	}
 #endif
-	lock_host_list();
+	dns_lock_host_list();
 		for (i = 0; i < (NETWORK_DNS_MAX_OUTSTANDING_REQUEST); i++)
 		{
 			if (id == dns_outstanding_hostname_queries[i].id)
@@ -698,7 +524,7 @@ void dns_save_information_from_response(uint16_t id, const uint8_t *p, uint16_t 
 				break;
 			}
 		}
-	unlock_host_list();
+	dns_unlock_host_list();
 }
 
 // The main callback function to process an incoming DNS response, called by the low-level (raw) UDP mechanism.
@@ -869,17 +695,8 @@ int dns_test(void)
 
 int dns_init(void)
 {
-	int i;
 	OS_SYS_CREATESEMAPHORE(dns_server_database_lock, 1);
-	OS_SYS_CREATESEMAPHORE(dns_host_database_lock, 1);
-
-	for (i = 0; i < (NETWORK_DNS_MAX_OUTSTANDING_REQUEST); i++)
-	{
-		OS_SYS_CREATESEMAPHORE(dns_query_event[i], 0);
-	}
-
 	memset(dns_servers, 0, sizeof(dns_servers));
-	memset(dns_outstanding_hostname_queries, 0, sizeof(dns_outstanding_hostname_queries));
-	return 0;
+	return dns_host_data_init();
 }
 #endif

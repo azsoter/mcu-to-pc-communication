@@ -694,6 +694,10 @@ int NetworkInit(void)
 	dns_init();
 #endif
 
+#if defined(NETWORK_MDNS_SUPPORT)
+	mdns_init();
+#endif
+
 #if defined(NETWORK_IPV4_SUPPORTED)
 	ipv4_init();
 #endif

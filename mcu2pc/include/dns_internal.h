@@ -52,11 +52,12 @@ extern void dns_remove_dependents(const network_interface_t *net, int is_ipv6);
 
 #define DNS_SERVER_OWNER_STATIC		0x80000000	// DNS server entry is 'static' it wasn't dynamically configured though any interface.
 
+#define DNS_MAX_DOMAIN_NAME_LENGTH 255	// The maximum length of a series of labels forming a domain name in a DNS query or response.
 
 struct dns_hostname_query_record
 {
 	uint16_t id;	// The ID of the query packet.
-	char hostname[NETWORK_DNS_MAX_HOSTNAME_LENGTH + 1];
+	uint8_t domain_name[DNS_MAX_DOMAIN_NAME_LENGTH + 1];
 	ip_address_t ip;
 	OS_SYS_Time	life_start;			// The start time when the entry was recorded.
 	uint32_t lifetime;				// Lifetime in seconds.
@@ -122,6 +123,12 @@ typedef struct dns_header dns_header_t;
 
 #define DNS_ANSWER_HEADER_SIZE 10
 
+extern OS_SYS_Semaphore dns_query_event[NETWORK_DNS_MAX_OUTSTANDING_REQUEST];
+extern dns_hostname_query_record_t dns_outstanding_hostname_queries[NETWORK_DNS_MAX_OUTSTANDING_REQUEST];
+extern void dns_lock_host_list(void);
+extern void dns_unlock_host_list(void);
+extern int dns_host_data_init(void);
+
 extern const uint8_t *dns_skip_name(const uint8_t *p, const uint8_t *end);
 extern int dns_uncompress_domain(const uint8_t *msg, int ix, int length, uint8_t *buffer);
 extern int dns_are_labels_equal(const uint8_t *label1, const uint8_t *label2);
@@ -129,6 +136,9 @@ extern int dns_are_domains_equal(const uint8_t *d1, const uint8_t *d2);
 extern int dns_label_to_number(const uint8_t *p);
 extern int dns_label_to_hex_digit(const uint8_t *p);
 extern int dns_append_response_header(uint8_t *p, uint16_t rr_type, uint16_t rr_class, uint32_t ttl, uint16_t data_length);
+extern int dns_domain_name_to_labels(uint8_t *p, const char *host_name, const char *end);
+extern int build_dns_hostname_resolution_request(buffer_header_t *mb, uint16_t id, uint16_t query_type, const uint8_t *dns_domain_name, int name_length);
+extern int dns_retrieve_query_result(int ix, ip_address_t *host_ip, uint32_t query_timeout_ms);
 
 #endif
 

@@ -226,6 +226,17 @@ int string_to_ip(ip_address_t *ip, const char *str, size_t len)
 	{
 		return 0;
 	}
+
+#if defined(NETWORK_MDNS_SUPPORT)
+	if ((len > 6) && (0 == strncasecmp(str + (len - 6), ".local", 6)))
+	{
+		res = mdns_retrieve_host_address(ip, str, len, DEFAULT_DNS_QUERY_TIMEOUT);
+		if (0 == res)
+		{
+			return 0;
+		}
+	}
+#endif
 #if defined(NETWORK_DNS_SUPPORT)
 	res = dns_retrieve_host_address(ip, str, len, DEFAULT_DNS_QUERY_TIMEOUT);
 

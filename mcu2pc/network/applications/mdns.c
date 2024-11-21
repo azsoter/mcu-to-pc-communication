@@ -43,6 +43,7 @@
 #include <os_sys.h>
 #include <dns.h>
 #include <dns_internal.h>
+#include <api_error.h>
 #include <managed_buffers.h>
 #include <buffer_utilities.h>
 #include <net_interface.h>
@@ -183,16 +184,6 @@ int mdns_is_a_match(const uint8_t *service, const uint8_t *domain)
 
 	return dns_are_domains_equal(service, domain);
 }
-
-#if defined(NETWORK_IPV6_SUPPORTED)
-int mdns_is_AAAA_ours(const network_interface_t *net, const uint8_t *p)
-{
-	ip6_address_t addr6;
-	memcpy(&addr6, p, sizeof(ip6_address_t)); // Copy for alignment.
-	return is_ip6_address_ours(net, &addr6);
-}
-#endif
-
 // ---------------------------------------------------------------------------------------------------------------------------------
 #if defined(NETWORK_IPV4_SUPPORTED)
 int mdns_append_A_response(uint8_t *output, const uint8_t *name, int name_length, uint32_t ttl, ip4_address_t address)
@@ -765,6 +756,27 @@ int ProcessMDnsQuery(network_packet_info_t *np, const dns_header_t *dh, int leng
 	return 0;
 }
 
+void mdns_save_address_from_response(const uint8_t *name, const ip_address_t *ip,  uint32_t ttl)
+{
+	int i;
+
+	for (i = 0; i < (NETWORK_DNS_MAX_OUTSTANDING_REQUEST); i++)
+	{
+		dns_lock_host_list();
+			if (0xffff == dns_outstanding_hostname_queries[i].id)
+			{
+				if (dns_are_domains_equal(name, dns_outstanding_hostname_queries[i].domain_name))
+				{
+					dns_outstanding_hostname_queries[i].ip = *ip;
+					dns_outstanding_hostname_queries[i].lifetime = ttl;
+					dns_outstanding_hostname_queries[i].life_start = OS_SYS_GET_TIME_TICKS();
+					OS_SYS_POSTSEMAPHORE(dns_query_event[i]);
+				}
+			}
+		dns_unlock_host_list();
+	}
+}
+
 // Process an incoming mDNS response (i.e. an actual response to some query).
 //
 int ProcessMDnsResponse(network_packet_info_t *np, const dns_header_t *dh, int length, uint8_t *output, int output_length)
@@ -778,6 +790,8 @@ int ProcessMDnsResponse(network_packet_info_t *np, const dns_header_t *dh, int l
 	uint16_t query_type, query_class;
 	int is_match;
 	uint32_t ttl;
+	uint32_t tmp;
+	ip_address_t ip_addr;
 	int i;
 
 	flags = ntohs(dh->flags);
@@ -854,7 +868,7 @@ int ProcessMDnsResponse(network_packet_info_t *np, const dns_header_t *dh, int l
 			continue;
 		}
 
-		if ((DNS_RR_TYPE_A != query_type) || (DNS_RR_TYPE_A != query_type))
+		if ((DNS_RR_TYPE_AAAA != query_type) && (DNS_RR_TYPE_A != query_type))
 		{
 			p += dlen;
 			continue;
@@ -872,13 +886,22 @@ int ProcessMDnsResponse(network_packet_info_t *np, const dns_header_t *dh, int l
 		{
 #if defined(NETWORK_IPV4_SUPPORTED)
 			case DNS_RR_TYPE_A:
-				is_match = mdns_check_our_name(name);
-				if (is_match)
+				if (4 == dlen)
 				{
-					if ((4 == dlen) && !is_ip4_address_ours(np->net, IP4_ADDRESS(p[0], p[1], p[2], p[3])))
+					tmp = IP4_ADDRESS(p[0], p[1], p[2], p[3]);
+					is_match = mdns_check_our_name(name);
+					if (is_match)
 					{
-						PUTS("Received A record with our name but not our IPv4 address.\r\n");
-						np->net->net_local_hostname_duplicate = 1;
+						if (!is_ip4_address_ours(np->net, tmp))
+						{
+							PUTS("Received A record with our name but not our IPv4 address.\r\n");
+							np->net->net_local_hostname_duplicate = 1;
+						}
+					}
+					else
+					{
+						SET_IPv4_Addr(ip_addr, tmp);
+						mdns_save_address_from_response(name, &ip_addr,  ttl);
 					}
 				}
 				break;
@@ -886,13 +909,21 @@ int ProcessMDnsResponse(network_packet_info_t *np, const dns_header_t *dh, int l
 
 #if defined(NETWORK_IPV6_SUPPORTED)
 			case DNS_RR_TYPE_AAAA:
-				is_match = mdns_check_our_name(name);
-				if ((is_match) && (16 == dlen))
+				if (16 == dlen)
 				{
-					if (!mdns_is_AAAA_ours(np->net, p))
+					memcpy(&ip_addr, p, sizeof(ip_address_t));
+					is_match = mdns_check_our_name(name);
+					if (is_match)
 					{
-						PUTS("Received AAAA record with our name but not our IPv6 address.\r\n");
-						np->net->net_local_hostname_duplicate = 1;
+						if (!is_ip6_address_ours(np->net, &ip_addr))
+						{
+							PUTS("Received AAAA record with our name but not our IPv6 address.\r\n");
+							np->net->net_local_hostname_duplicate = 1;
+						}
+					}
+					else
+					{
+						mdns_save_address_from_response(name, &ip_addr,  ttl);
 					}
 				}
 				break;
@@ -1095,7 +1126,6 @@ int build_mdns_probe_for_our_name(buffer_header_t *mb)
 	return 0;
 }
 
-
 int mdns_send_probe_for_our_name(network_interface_t *net)
 {
 	int res;
@@ -1139,6 +1169,181 @@ int mdns_send_probe_for_our_name(network_interface_t *net)
 #endif
 
 	return ((0 <= r4) || (0 <= r6)) ? 0 : -1;
+}
+// ----------------------------------------------------------------------------------------------------------------------------------------
+// Build a query to resolve a host name and send it.
+//
+int send_mdns_hostname_resolution_request_to_interface(network_interface_t *net, uint16_t query_type, const uint8_t *dns_domain_name, int name_length)
+{
+	buffer_header_t *mb;
+	int res;
+	int r4 = -1;
+	int r6 = -1;
+	network_packet_info_t np;
+
+	if ((0 == dns_domain_name) || (0 >= name_length))
+	{
+		return -1;
+	}
+
+#if defined(NETWORK_IPV4_SUPPORTED)
+	mb = mdns_prepare_message(&np, net, 0);
+	if (0 == mb)
+	{
+		return -1;
+	}
+
+	res = build_dns_hostname_resolution_request(mb, 0, query_type, dns_domain_name, name_length);
+	if (0 > res)
+	{
+		ReleasePooledBuffer(mb, OS_SYS_TIMEOUT_FOREVER);
+		return -1;
+	}
+
+	r4 = mdns_transmit_message(&np, mb);
+#endif
+
+#if defined(NETWORK_IPV6_SUPPORTED)
+	mb = mdns_prepare_message(&np, net, 1);
+	if (0 == mb)
+	{
+		return -1;
+	}
+
+	res = build_dns_hostname_resolution_request(mb, 0, query_type, dns_domain_name, name_length);
+	if (0 > res)
+	{
+		ReleasePooledBuffer(mb, OS_SYS_TIMEOUT_FOREVER);
+		return -1;
+	}
+
+	r6 = mdns_transmit_message(&np, mb);
+#endif
+
+	return ((0 <= r4) || (0 <= r6)) ? 0 : -1;
+}
+
+int send_mdns_hostname_resolution_request(uint16_t query_type, const uint8_t *dns_domain_name, int name_length)
+{
+	network_interface_t *net;
+	int i;
+	int results = 0;
+
+#if defined(NETWORK_ETHERNET_SUPPORTED)
+	// Currently we only do mDNS on Ethernet.
+	for (i = 0; 0 != NetworkInterfaces[i]; i++)
+	{
+		net = NetworkInterfaces[i];
+		if (NetIF_Ethernet == net->interface_type)
+		{
+			results |= (0 <= send_mdns_hostname_resolution_request_to_interface(net, query_type, dns_domain_name, name_length));
+		}
+	}
+	return results ? 0 : -1;
+#else
+	return -1;
+#endif
+}
+
+// Build and send a DNS query message using the previous function, but also record the query in the list of outstanding queries
+// so that the host name and some parameters can be filled in when a response comes back.
+//
+int mdns_query_host_address(int ipv6_addr, const char *hostname, size_t hostname_length)
+{
+	uint16_t query_type;
+	int i;
+	int res, len;
+
+	if (0 == hostname)
+	{
+		return API_EFAULT;
+	}
+
+	if (0 == hostname_length)
+	{
+		return API_EINVAL;
+	}
+
+	if ((DNS_MAX_DOMAIN_NAME_LENGTH) <= hostname_length) // We do need an extra byte when encode a name as labels as opposed to dotted, hence the <=.
+	{
+		return API_ENAMETOOLONG;
+	}
+
+	if (0 == ipv6_addr)
+	{
+#if defined(NETWORK_IPV4_SUPPORTED)
+		query_type = DNS_RR_TYPE_A;
+#else
+		return API_EAFNOSUPPORT;
+#endif
+	}
+	else
+	{
+#if defined(NETWORK_IPV6_SUPPORTED)
+		query_type = DNS_RR_TYPE_AAAA;
+#else
+		return API_EAFNOSUPPORT;
+#endif
+	}
+
+	res = API_EBUSY;
+
+	dns_lock_host_list();
+		for (i = 0; i < (NETWORK_DNS_MAX_OUTSTANDING_REQUEST); i++)
+		{
+			if (0 == dns_outstanding_hostname_queries[i].id)
+			{
+				dns_outstanding_hostname_queries[i].id = 0xFFFF;
+				len = dns_domain_name_to_labels(dns_outstanding_hostname_queries[i].domain_name, hostname, hostname + hostname_length);
+				if (0 >= len) // This should never happen.
+				{
+					res = len;
+					continue;
+				}
+				dns_outstanding_hostname_queries[i].life_start = 0;
+				dns_outstanding_hostname_queries[i].lifetime = 0;
+				memset(&(dns_outstanding_hostname_queries[i].ip), 0, sizeof(ip_address_t));
+				OS_SYS_RESETSEMAPHORE(dns_query_event[i]);
+				res = send_mdns_hostname_resolution_request(query_type, dns_outstanding_hostname_queries[i].domain_name, len);
+				if (0 == res)
+				{
+					res = i;
+				}
+				break;
+			}
+		}
+	dns_unlock_host_list();
+
+	return res;
+}
+
+int mdns_retrieve_host_address(ip_address_t *host_ip, const char *hostname, size_t hostname_length, uint32_t query_timeout_ms)
+{
+	int res = -1;
+
+#if defined(NETWORK_IPV6_SUPPORTED)
+	res = mdns_query_host_address(1, hostname, hostname_length);
+
+	if (0 <= res)
+	{
+		res = dns_retrieve_query_result(res, host_ip, query_timeout_ms);
+		if (0 <= res)
+		{
+			return res;
+		}
+	}
+#endif
+
+#if defined(NETWORK_IPV4_SUPPORTED)
+	res = mdns_query_host_address(0, hostname, hostname_length);
+
+	if (0 <= res)
+	{
+		res = dns_retrieve_query_result(res, host_ip, query_timeout_ms);
+	}
+#endif
+
+	return res;
 }
 // ----------------------------------------------------------------------------------------------------------------------------------------
 // Build a DNS announcement mapping our hostname to our IP addresses.
@@ -1275,5 +1480,14 @@ void mdns_periodic(network_interface_t *net)
 			}
 		}
 	}
+}
+
+int mdns_init(void)
+{
+#if !defined(NETWORK_DNS_SUPPORT)
+	return dns_host_data_init();
+#else
+	return 0;
+#endif
 }
 #endif
