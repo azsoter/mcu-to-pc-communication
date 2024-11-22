@@ -147,6 +147,40 @@ int tcp_connect_to_server(const ip_address_t *ip, uint16_t our_port, uint16_t pe
 	return s;
 }
 
+// Convert a local host name to an IP address.
+// Host name is passed to this routine as an address + length.
+// This function returns 0 on success and a negative number if it could not convert the name to an IP address.
+//
+int local_name_to_ip(ip_address_t *ip, const char *str, size_t len)
+{
+	int res;
+	if ((0 == ip) || (0 == str) || (0 == len))
+	{
+		return -1;
+	}
+
+	if ((9 == len) && (0 == strncasecmp(str, "localhost", len)))
+	{
+#if defined(NETWORK_IPV6_SUPPORTED)
+		*ip = LoopBackInterface.net_my_link_local_ip6_address;
+#elif defined(NETWORK_IPV4_SUPPORTED)
+		SET_IPv4_Addr(*ip, LoopBackInterface.net_my_ip_addr);
+#else
+		return -1; // This should never happen if we actually have network support.
+#endif
+	}
+
+#if defined(NETWORK_MDNS_SUPPORT)
+	if ((len > 6) && (0 == strncasecmp(str + (len - 6), ".local", 6)))
+	{
+		res = mdns_retrieve_host_address(ip, str, len, DEFAULT_DNS_QUERY_TIMEOUT);
+		return res;
+	}
+#else
+	return -1; // We are out of ideas how to find an IP address for the host, just return failure.
+#endif
+}
+
 // Connect to a server that is specified by name (or an IP address as a string).
 // If the server name is actually a name (not an IP address) try to use IPv6 first
 // but fall back to IPv4 if that fails (assuming both protocols are supported).
@@ -172,6 +206,14 @@ int tcp_connect_to_server_by_name(const char *server, size_t len, uint16_t our_p
 			res = parse_ipv6_address(server + 1, server + (len - 1), &server_ip);
 		}
 	}
+
+	if (0 == res)
+	{
+		res = tcp_connect_to_server(&server_ip, our_port, peer_port);
+		return res;
+	}
+
+	res = local_name_to_ip(&server_ip, server, len);
 
 	if (0 == res)
 	{
@@ -211,6 +253,10 @@ int tcp_connect_to_server_by_name(const char *server, size_t len, uint16_t our_p
 	return res;
 }
 
+
+// Convert s string passed to this function as and address + length to an IP address.
+// This function returns 0 on success and a negative number on failure.
+//
 int string_to_ip(ip_address_t *ip, const char *str, size_t len)
 {
 	int res;
@@ -221,22 +267,17 @@ int string_to_ip(ip_address_t *ip, const char *str, size_t len)
 	}
 
 	res = parse_ip_address(str, len, ip);
-
 	if (0 == res)
 	{
 		return 0;
 	}
 
-#if defined(NETWORK_MDNS_SUPPORT)
-	if ((len > 6) && (0 == strncasecmp(str + (len - 6), ".local", 6)))
+	res = local_name_to_ip(ip, str, len);
+	if (0 == res)
 	{
-		res = mdns_retrieve_host_address(ip, str, len, DEFAULT_DNS_QUERY_TIMEOUT);
-		if (0 == res)
-		{
-			return 0;
-		}
+		return res;
 	}
-#endif
+
 #if defined(NETWORK_DNS_SUPPORT)
 	res = dns_retrieve_host_address(ip, str, len, DEFAULT_DNS_QUERY_TIMEOUT);
 
