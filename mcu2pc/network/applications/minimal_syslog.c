@@ -40,6 +40,10 @@
 #include <network_routing.h>
 #include <syslog.h>
 
+#if defined(NETWORK_MDNS_SUPPORT)
+#include <dns.h>
+#endif
+
 #if defined(SYSLOG_SUPPORT)
 
 // Syslog support implemented on top of the light-weight ('raw') UDP.
@@ -113,12 +117,29 @@ int format_vsyslog(network_packet_info_t *np, char *start, int priority, const c
 	}
 	// ----------------------------------------------------------------------
 	// Hostname
+	/*
 #if 1
 	*p = 0;
 	strcat(p, format_ip_address(&(np->our_ip), addr_buff)); // Use the IP address for name for now.
 	p+= strlen(p);
 #else
 	*p++ = NILVALUE;
+#endif
+*/
+#if defined(NETWORK_MDNS_SUPPORT)
+	res = mdns_get_our_hostname((uint8_t *)p);
+	if (0 < res)
+	{
+		p += res;
+	}
+	else
+	{
+#endif
+		*p = 0;
+		strcat(p, format_ip_address(&(np->our_ip), addr_buff)); // Use the IP address for name for now.
+		p+= strlen(p);
+#if defined(NETWORK_MDNS_SUPPORT)
+	}
 #endif
 	*p++ = SYSLOG_SPACE;
 

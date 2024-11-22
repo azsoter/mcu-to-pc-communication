@@ -54,6 +54,9 @@ extern int dns_init(void);
 
 #if defined(NETWORK_MDNS_SUPPORT)
 extern int mdns_retrieve_host_address(ip_address_t *host_ip, const char *hostname, size_t hostname_length, uint32_t query_timeout_ms);
+extern int mdns_set_our_hostname(const uint8_t *name, int name_length);
+extern int mdns_get_our_hostname(uint8_t *buffer);
+extern int mdns_is_name_ours(const char *name, int name_length);
 extern int mdns_init(void);
 #endif // NETWORK_MDNS_SUPPORT
 

@@ -163,8 +163,10 @@ int local_name_to_ip(ip_address_t *ip, const char *str, size_t len)
 	{
 #if defined(NETWORK_IPV6_SUPPORTED)
 		*ip = LoopBackInterface.net_my_link_local_ip6_address;
+		return 0;
 #elif defined(NETWORK_IPV4_SUPPORTED)
 		SET_IPv4_Addr(*ip, LoopBackInterface.net_my_ip_addr);
+		return 0;
 #else
 		return -1; // This should never happen if we actually have network support.
 #endif
@@ -173,12 +175,22 @@ int local_name_to_ip(ip_address_t *ip, const char *str, size_t len)
 #if defined(NETWORK_MDNS_SUPPORT)
 	if ((len > 6) && (0 == strncasecmp(str + (len - 6), ".local", 6)))
 	{
+		if (mdns_is_name_ours(str, len))	// Check if we are looking for our hostname on the local network.
+		{
+#if defined(NETWORK_IPV6_SUPPORTED)
+			*ip = LoopBackInterface.net_my_link_local_ip6_address;
+			return 0;
+#elif defined(NETWORK_IPV4_SUPPORTED)
+			SET_IPv4_Addr(*ip, LoopBackInterface.net_my_ip_addr);
+			return 0;
+#endif
+		}
+
 		res = mdns_retrieve_host_address(ip, str, len, DEFAULT_DNS_QUERY_TIMEOUT);
 		return res;
 	}
-#else
-	return -1; // We are out of ideas how to find an IP address for the host, just return failure.
 #endif
+	return -1; // We are out of ideas how to find an IP address for the host, just return failure.
 }
 
 // Connect to a server that is specified by name (or an IP address as a string).

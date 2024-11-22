@@ -69,6 +69,54 @@ const uint8_t device_info_tcp_local_domain[25] = {12, '_','d','e','v','i','c','e
 
 const uint8_t txtvers1[10] = { 9, 't','x','t','v','e','r','s','=','1' };
 
+// Locks for the HOSTNAME list.
+// We don't currently have a hostname cache, so the latter only locks the query list.
+OS_SYS_Semaphore mdns_lock;
+
+void lock_mDNS(void)
+{
+	OS_SYS_GETSEMAPHORE(mdns_lock, RTOS_TIMEOUT_FOREVER);
+}
+
+void unlock_mDNS(void)
+{
+	OS_SYS_POSTSEMAPHORE(mdns_lock);
+}
+
+// Set our local hostname. DNS hostnames must be 63 characters or less.
+// This function returns zero on success and a negative value on failure.
+//
+int mdns_set_our_hostname(const uint8_t *name, int name_length)
+{
+	if ((0 == name) || (0 >= name_length) || (63 < name_length))
+	{
+		return -1;
+	}
+
+	lock_mDNS();
+		memcpy(local_hostname + 1, name, name_length);
+		local_hostname[0] = name_length;
+	unlock_mDNS();
+	return 0;
+}
+
+// Retrieve our local hostname and copy it to buffer.
+// The buffer passed to this routine must have enough space to hold at least 63 characters.
+// This function returns the number of characters copied.
+//
+int mdns_get_our_hostname(uint8_t *buffer)
+{
+	int res;
+	lock_mDNS();
+		res = local_hostname[0] & 0x3F;
+		if (0 < res)
+		{
+			memcpy(buffer, local_hostname + 1, res);
+		}
+	unlock_mDNS();
+	return res;
+}
+
 int mdns_ok_to_respond(const network_interface_t *net)
 {
 	return (0 != local_hostname[0]) && (net->net_mds_probing_done && !net->net_local_hostname_duplicate);
@@ -88,6 +136,24 @@ int mdns_check_our_name(const uint8_t *p)
 		return dns_are_domains_equal(p + p[0] + 1, dot_local_domain);
 	}
 
+	return 0;
+}
+
+// This function can be called from network 'utility' functions as a simple way to check if a name is our host name.
+// It returns non-zero if the name is ours and zero if they don't.
+//
+int mdns_is_name_ours(const char *name, int name_length)
+{
+	int res;
+	uint8_t buffer[DNS_MAX_DOMAIN_NAME_LENGTH];
+	res = dns_domain_name_to_labels(buffer, name, name + name_length);
+	if (res > 0)
+	{
+		lock_mDNS();
+			res = mdns_check_our_name(buffer);
+		unlock_mDNS();
+		return res;
+	}
 	return 0;
 }
 
@@ -945,6 +1011,7 @@ int ProcessMDnsResponse(network_packet_info_t *np, const dns_header_t *dh, int l
 //
 int ProcessIncomingMulticastDnsMessage(network_packet_info_t *np, const dns_header_t *dh, int length, uint8_t *output, int output_length)
 {
+	int res;
 	uint16_t flags, qdcount, ancount;
 
 	flags = ntohs(dh->flags);
@@ -957,7 +1024,10 @@ int ProcessIncomingMulticastDnsMessage(network_packet_info_t *np, const dns_head
 		// It is a response.
 		if ((0 == qdcount) && (0 != ancount))
 		{
-			return ProcessMDnsResponse(np, dh, length, output, output_length);
+			lock_mDNS();
+				res = ProcessMDnsResponse(np, dh, length, output, output_length);
+			unlock_mDNS();
+			return res;
 		}
 
 		return 0;
@@ -966,10 +1036,14 @@ int ProcessIncomingMulticastDnsMessage(network_packet_info_t *np, const dns_head
 	{
 		if (0 != qdcount)
 		{
-			if (mdns_ok_to_respond(np->net))
-			{
-				return ProcessMDnsQuery(np, dh, length, output, output_length);
-			}
+			res = 0;
+			lock_mDNS();
+				if (mdns_ok_to_respond(np->net))
+				{
+					res = ProcessMDnsQuery(np, dh, length, output, output_length);
+				}
+			unlock_mDNS();
+			return res;
 		}
 	}
 
@@ -1316,7 +1390,11 @@ int mdns_query_host_address(int ipv6_addr, const char *hostname, size_t hostname
 
 	return res;
 }
-
+// Try to retrieve the IP address of a HOSTNAME.local host from mDNS.
+// The caller should check if the name actually ends in .local (this function will try to retrieve any name in
+// case some hosts are answering to something other than the dafault .local domain).
+// A negative return value indicates failure.
+//
 int mdns_retrieve_host_address(ip_address_t *host_ip, const char *hostname, size_t hostname_length, uint32_t query_timeout_ms)
 {
 	int res = -1;
@@ -1445,45 +1523,52 @@ int mdns_send_announcement(network_interface_t *net)
 // ----------------------------------------------------------------------------------------------------------------------------------------
 void mdns_network_interface_down(network_interface_t *net)
 {
-	net->net_local_hostname_duplicate = 0;
-	net->net_mdns_down_counter = 0;
-	net->net_mds_probing_done = 0;
+	lock_mDNS();
+		net->net_local_hostname_duplicate = 0;
+		net->net_mdns_down_counter = 0;
+		net->net_mds_probing_done = 0;
+	unlock_mDNS();
 }
 
 void mdns_network_interface_event(network_interface_t *net)
 {
-	net->net_mdns_down_counter = 3;
-	net->net_mds_probing_done = 0;
+	lock_mDNS();
+		net->net_mdns_down_counter = 3;
+		net->net_mds_probing_done = 0;
+	unlock_mDNS();
 }
 
 void mdns_periodic(network_interface_t *net)
 {
-	if (0 == net->net_local_hostname_duplicate)
-	{
-		if (0 != net->net_mdns_down_counter)
+	lock_mDNS();
+		if (0 == net->net_local_hostname_duplicate)
 		{
-			if (net->net_mds_probing_done)
+			if (0 != net->net_mdns_down_counter)
 			{
-				mdns_send_announcement(net);
-				--(net->net_mdns_down_counter);
-			}
-			else
-			{
-				if (0 <= mdns_send_probe_for_our_name(net))
+				if (net->net_mds_probing_done)
 				{
-					if (0 == --(net->net_mdns_down_counter))
+					mdns_send_announcement(net);
+					--(net->net_mdns_down_counter);
+				}
+				else
+				{
+					if (0 <= mdns_send_probe_for_our_name(net))
 					{
-						net->net_mds_probing_done = 1;
-						net->net_mdns_down_counter = 3;
+						if (0 == --(net->net_mdns_down_counter))
+						{
+							net->net_mds_probing_done = 1;
+							net->net_mdns_down_counter = 3;
+						}
 					}
 				}
 			}
 		}
-	}
+	unlock_mDNS();
 }
 
 int mdns_init(void)
 {
+	OS_SYS_CREATESEMAPHORE(mdns_lock, 1);
 #if !defined(NETWORK_DNS_SUPPORT)
 	return dns_host_data_init();
 #else
