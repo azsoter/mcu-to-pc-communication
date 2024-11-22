@@ -117,15 +117,11 @@ int format_vsyslog(network_packet_info_t *np, char *start, int priority, const c
 	}
 	// ----------------------------------------------------------------------
 	// Hostname
-	/*
-#if 1
-	*p = 0;
-	strcat(p, format_ip_address(&(np->our_ip), addr_buff)); // Use the IP address for name for now.
-	p+= strlen(p);
-#else
-	*p++ = NILVALUE;
-#endif
-*/
+
+// We could just use NILVALUE here......
+//	*p++ = NILVALUE;
+
+
 #if defined(NETWORK_MDNS_SUPPORT)
 	res = mdns_get_our_hostname((uint8_t *)p);
 	if (0 < res)
