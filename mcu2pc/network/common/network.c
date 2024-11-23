@@ -72,7 +72,7 @@ struct network_statistics NetStats;
 void print_any_ip_address(const ip_address_t *ipaddr, const char *name)
 {
 #if defined(NETWORK_IPV4_SUPPORTED)
-	if ((0 == ipaddr->dwords[0]) && (0 == ipaddr->dwords[1]) && (0 == ipaddr->dwords[2]) && (0 != ipaddr->bytes[12]))
+	if (!is_ip_address_ipv6(ipaddr))
 	{
 		print_ip4_address(ntohl(ipaddr->dwords[3]), name);
 		return;
@@ -217,7 +217,11 @@ int is_loopback_address(const ip_address_t *ip)
 int is_ip_address_ipv6(const ip_address_t *ipaddr)
 {
 #if defined(NETWORK_IPV4_SUPPORTED)
-	if ((0 == ipaddr->dwords[0]) && (0 == ipaddr->dwords[1]) && (0 == ipaddr->dwords[2]) && (0 != ipaddr->bytes[12]))
+#if 0 == IPV4_INSIDE_IPV6_2
+	if ((IPV4_INSIDE_IPV6_0 == ipaddr->dwords[0]) && (IPV4_INSIDE_IPV6_1 == ipaddr->dwords[1]) && (IPV4_INSIDE_IPV6_2 == ipaddr->dwords[2]) && (0 != ipaddr->bytes[12]))
+#else
+		if ((IPV4_INSIDE_IPV6_0 == ipaddr->dwords[0]) && (IPV4_INSIDE_IPV6_1 == ipaddr->dwords[1]) && (IPV4_INSIDE_IPV6_2 == ipaddr->dwords[2]))
+#endif
 	{
 		return 0; // This is how we represent IPv4 addresses in the combined structure.
 	}

@@ -327,7 +327,20 @@ extern char *format_ip_address(const ip_address_t *ipaddr, char *buffer);
 #define FORMATTED_IP_ADDRESS_BUFFER_SIZE 40
 extern uint16_t network_MDDS6(network_interface_t *net);
 #define IPv4_Addr(IP6) ntohl((IP6).dwords[3])
-#define SET_IPv4_Addr(IP6, IP4) do { (IP6).dwords[0]= 0;  (IP6).dwords[1]= 0; (IP6).dwords[2]= 0; (IP6).dwords[3]= htonl((IP4)); } while(0)
+
+// Store an IPv4 address inside an IPv6 data structure.
+// There is a little cheating, we want the undefined (all zeroes) entry to look always the same.
+// So if the IPv4 address passed to this macro is 0 we always set dword[2] to zero even
+// if IPv4-mapped IPv6 is used (in which case it would contain 0xFFFF in the word just before the IPv4 address.
+// This is cheating, but the goal is to have only one representation of undefined IP address / IP_ADDRESS_ZERO.
+//
+#define SET_IPv4_Addr(IP6, IP4) do { \
+									(IP6).dwords[0]= IPV4_INSIDE_IPV6_0;  \
+									(IP6).dwords[1]= IPV4_INSIDE_IPV6_1; \
+									(IP6).dwords[2]= (0 == (IP4)) ? 0 : IPV4_INSIDE_IPV6_2; \
+									(IP6).dwords[3]= htonl((IP4)); \
+									} while(0)
+
 #define print_ip_address(IP6, NAME) print_any_ip_address(&(IP6), NAME)
 #define IP_EQ(IP6_0, IP6_1) ip6address_equal(&(IP6_0), &(IP6_1))
 extern const ip6_address_t ipv6_all_zeroes;
