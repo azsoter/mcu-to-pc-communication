@@ -174,6 +174,12 @@ int record_dns_server_unlocked(const ip_address_t *ip, uint32_t lifetime, const 
 
 // The actual API function (which locks the database first) to add (or remove) a DNS server to the list.
 //
+// Add a DNS server to the list of DNS servers.
+// Servers are specified by their IP address.
+// A network interface is provided since some addresses (e.g. IPv6 Link-local) are only accessible over a certain interface,
+// so there is no point trying to send queries over some other interface.
+// Lifetime is in seconds. 0 Means already expired. All ones (0xFFFFFFFF) means never expire.
+//
 int record_dns_server(const ip_address_t *ip, uint32_t lifetime, const network_interface_t *net)
 {
 	int res;
@@ -385,6 +391,7 @@ int dns_query_host_address(const ip_address_t *dns_ip, int ipv6_addr, const char
 				{
 					id += 1;
 				}
+				memset(&(dns_outstanding_hostname_queries[i]), 0, sizeof(dns_hostname_query_record_t));
 				dns_outstanding_hostname_queries[i].id = id;
 				len = dns_domain_name_to_labels(dns_outstanding_hostname_queries[i].domain_name, hostname, hostname + hostname_length);
 				if (0 >= len)  // This should never happen.
@@ -392,9 +399,10 @@ int dns_query_host_address(const ip_address_t *dns_ip, int ipv6_addr, const char
 					res = len;
 					continue;
 				}
-				dns_outstanding_hostname_queries[i].life_start = 0;
-				dns_outstanding_hostname_queries[i].lifetime = 0;
-				memset(&(dns_outstanding_hostname_queries[i].ip), 0, sizeof(ip_address_t));
+				//dns_outstanding_hostname_queries[i].life_start = 0;
+				//dns_outstanding_hostname_queries[i].lifetime = 0;
+				//memset(&(dns_outstanding_hostname_queries[i].ip), 0, sizeof(ip_address_t));
+				dns_outstanding_hostname_queries[i].query_type = query_type;
 				OS_SYS_RESETSEMAPHORE(dns_query_event[i]);
 				res = send_dns_hostname_resolution_request(dns_ip,  id, query_type, dns_outstanding_hostname_queries[i].domain_name, len);
 				if (0 == res)
@@ -503,15 +511,18 @@ void dns_save_information_from_response(uint16_t id, const uint8_t *p, uint16_t 
 		{
 			if (id == dns_outstanding_hostname_queries[i].id)
 			{
-				if (4 == byte_count) // An IPv4 address.
+				if ((4 == byte_count) && (DNS_RR_TYPE_A == dns_outstanding_hostname_queries[i].query_type)) // An IPv4 address.
 				{
 					ip4addr = IP4_ADDRESS(p[0], p[1], p[2], p[3]);
 					SET_IPv4_Addr(dns_outstanding_hostname_queries[i].ip, ip4addr);
 				}
-				else if (sizeof(ip_address_t) == byte_count) // This really only works for an IPv6 address, but we have already filtered out IPv4.
+#if defined(NETWORK_IPV6_SUPPORTED)
+				// This really only works for an IPv6 address, but we have already filtered out IPv4.
+				else if ((sizeof(ip_address_t) == byte_count) && (DNS_RR_TYPE_AAAA == dns_outstanding_hostname_queries[i].query_type))
 				{
 					memcpy(&(dns_outstanding_hostname_queries[i].ip), p, sizeof(ip_address_t));
 				}
+#endif
 				else
 				{
 					// Does not look like either an IPv4 or IPv6 address, just set the result to all zeroes.

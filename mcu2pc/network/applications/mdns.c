@@ -595,7 +595,7 @@ int ProcessMDnsQuery(network_packet_info_t *np, const dns_header_t *dh, int leng
 	uint16_t rcount = 0;
 	const uint8_t *p;
 	const uint8_t *end;
-	uint8_t name[DNS_DOMAIN_BUFFER_SIZE];
+	uint8_t name[MDNS_DOMAIN_BUFFER_SIZE];
 	int name_start;
 	int name_length;
 	int len;
@@ -671,7 +671,7 @@ int ProcessMDnsQuery(network_packet_info_t *np, const dns_header_t *dh, int leng
 
 		if ((DNS_RR_TYPE_A == query_type) || (DNS_RR_TYPE_AAAA == query_type) || (DNS_RR_TYPE_ANY == query_type))
 		{
-			name_length = dns_uncompress_domain((const uint8_t *)dh, name_start, length, name);
+			name_length = dns_uncompress_domain((const uint8_t *)dh, name_start, length, name, sizeof(name));
 			if (0 >= name_length) // We could not uncompress the name, so skip this question.
 			{
 				continue;
@@ -698,7 +698,7 @@ int ProcessMDnsQuery(network_packet_info_t *np, const dns_header_t *dh, int leng
 
 		else if (DNS_RR_TYPE_PTR == query_type)
 		{
-			name_length = dns_uncompress_domain((const uint8_t *)dh, name_start, length, name);
+			name_length = dns_uncompress_domain((const uint8_t *)dh, name_start, length, name, sizeof(name));
 			if (0 >= name_length) // We could not uncompress the name, so skip this question.
 			{
 				continue;
@@ -822,7 +822,7 @@ int ProcessMDnsQuery(network_packet_info_t *np, const dns_header_t *dh, int leng
 	return 0;
 }
 
-void mdns_save_address_from_response(const uint8_t *name, const ip_address_t *ip,  uint32_t ttl)
+void mdns_save_address_from_response(const uint8_t *name, const ip_address_t *ip,  uint32_t ttl, uint16_t query_type)
 {
 	int i;
 
@@ -831,12 +831,15 @@ void mdns_save_address_from_response(const uint8_t *name, const ip_address_t *ip
 		dns_lock_host_list();
 			if (0xffff == dns_outstanding_hostname_queries[i].id)
 			{
-				if (dns_are_domains_equal(name, dns_outstanding_hostname_queries[i].domain_name))
+				if (query_type == dns_outstanding_hostname_queries[i].query_type)
 				{
-					dns_outstanding_hostname_queries[i].ip = *ip;
-					dns_outstanding_hostname_queries[i].lifetime = ttl;
-					dns_outstanding_hostname_queries[i].life_start = OS_SYS_GET_TIME_TICKS();
-					OS_SYS_POSTSEMAPHORE(dns_query_event[i]);
+					if (dns_are_domains_equal(name, dns_outstanding_hostname_queries[i].domain_name))
+					{
+						dns_outstanding_hostname_queries[i].ip = *ip;
+						dns_outstanding_hostname_queries[i].lifetime = ttl;
+						dns_outstanding_hostname_queries[i].life_start = OS_SYS_GET_TIME_TICKS();
+						OS_SYS_POSTSEMAPHORE(dns_query_event[i]);
+					}
 				}
 			}
 		dns_unlock_host_list();
@@ -850,7 +853,7 @@ int ProcessMDnsResponse(network_packet_info_t *np, const dns_header_t *dh, int l
 	uint16_t flags, ancount, dlen;
 	const uint8_t *p;
 	const uint8_t *end;
-	uint8_t name[DNS_DOMAIN_BUFFER_SIZE];
+	uint8_t name[MDNS_DOMAIN_BUFFER_SIZE];
 	int name_start;
 	int name_length;
 	uint16_t query_type, query_class;
@@ -940,7 +943,7 @@ int ProcessMDnsResponse(network_packet_info_t *np, const dns_header_t *dh, int l
 			continue;
 		}
 
-		name_length = dns_uncompress_domain((const uint8_t *)dh, name_start, length, name);
+		name_length = dns_uncompress_domain((const uint8_t *)dh, name_start, length, name, sizeof(name));
 
 		if (0 >= name_length) // We could not uncompress the name, so skip this response, it is probably not ours.
 		{
@@ -967,7 +970,7 @@ int ProcessMDnsResponse(network_packet_info_t *np, const dns_header_t *dh, int l
 					else
 					{
 						SET_IPv4_Addr(ip_addr, tmp);
-						mdns_save_address_from_response(name, &ip_addr,  ttl);
+						mdns_save_address_from_response(name, &ip_addr,  ttl, query_type);
 					}
 				}
 				break;
@@ -989,7 +992,7 @@ int ProcessMDnsResponse(network_packet_info_t *np, const dns_header_t *dh, int l
 					}
 					else
 					{
-						mdns_save_address_from_response(name, &ip_addr,  ttl);
+						mdns_save_address_from_response(name, &ip_addr,  ttl, query_type);
 					}
 				}
 				break;
@@ -1367,6 +1370,7 @@ int mdns_query_host_address(int ipv6_addr, const char *hostname, size_t hostname
 		{
 			if (0 == dns_outstanding_hostname_queries[i].id)
 			{
+				memset(&(dns_outstanding_hostname_queries[i]), 0, sizeof(dns_hostname_query_record_t));
 				dns_outstanding_hostname_queries[i].id = 0xFFFF;
 				len = dns_domain_name_to_labels(dns_outstanding_hostname_queries[i].domain_name, hostname, hostname + hostname_length);
 				if (0 >= len) // This should never happen.
@@ -1374,9 +1378,10 @@ int mdns_query_host_address(int ipv6_addr, const char *hostname, size_t hostname
 					res = len;
 					continue;
 				}
-				dns_outstanding_hostname_queries[i].life_start = 0;
-				dns_outstanding_hostname_queries[i].lifetime = 0;
-				memset(&(dns_outstanding_hostname_queries[i].ip), 0, sizeof(ip_address_t));
+				// dns_outstanding_hostname_queries[i].life_start = 0;
+				// dns_outstanding_hostname_queries[i].lifetime = 0;
+				// memset(&(dns_outstanding_hostname_queries[i].ip), 0, sizeof(ip_address_t));
+				dns_outstanding_hostname_queries[i].query_type = query_type;
 				OS_SYS_RESETSEMAPHORE(dns_query_event[i]);
 				res = send_mdns_hostname_resolution_request(query_type, dns_outstanding_hostname_queries[i].domain_name, len);
 				if (0 == res)
@@ -1390,9 +1395,25 @@ int mdns_query_host_address(int ipv6_addr, const char *hostname, size_t hostname
 
 	return res;
 }
+
+// Retrieve the host's IP address from mDNS.
+// User specifies whether to retrieve an IPv4 or IPv6 address.
+//
+int mdns_retrieve_host_IPvX_address(ip_address_t *host_ip, int ipv6_addr, const char *hostname, size_t hostname_length, uint32_t query_timeout_ms)
+{
+	int res;
+	res = mdns_query_host_address(ipv6_addr, hostname, hostname_length);
+
+	if (0 <= res)
+	{
+		res = dns_retrieve_query_result(res, host_ip, query_timeout_ms);
+	}
+
+	return res;
+}
 // Try to retrieve the IP address of a HOSTNAME.local host from mDNS.
 // The caller should check if the name actually ends in .local (this function will try to retrieve any name in
-// case some hosts are answering to something other than the dafault .local domain).
+// case some hosts are answering to something other than the default .local domain).
 // A negative return value indicates failure.
 //
 int mdns_retrieve_host_address(ip_address_t *host_ip, const char *hostname, size_t hostname_length, uint32_t query_timeout_ms)
@@ -1400,25 +1421,15 @@ int mdns_retrieve_host_address(ip_address_t *host_ip, const char *hostname, size
 	int res = -1;
 
 #if defined(NETWORK_IPV6_SUPPORTED)
-	res = mdns_query_host_address(1, hostname, hostname_length);
-
-	if (0 <= res)
+	res = mdns_retrieve_host_IPvX_address(host_ip, 1, hostname, hostname_length, query_timeout_ms);
+	if (0 <= res)	// If we have successfully retrieved an IPv6 address that is it, just return success.
 	{
-		res = dns_retrieve_query_result(res, host_ip, query_timeout_ms);
-		if (0 <= res)
-		{
-			return res;
-		}
+		return res;
 	}
 #endif
 
 #if defined(NETWORK_IPV4_SUPPORTED)
-	res = mdns_query_host_address(0, hostname, hostname_length);
-
-	if (0 <= res)
-	{
-		res = dns_retrieve_query_result(res, host_ip, query_timeout_ms);
-	}
+	res = mdns_retrieve_host_IPvX_address(host_ip, 0, hostname, hostname_length, query_timeout_ms);
 #endif
 
 	return res;

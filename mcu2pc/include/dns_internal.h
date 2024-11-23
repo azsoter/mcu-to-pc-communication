@@ -61,6 +61,7 @@ struct dns_hostname_query_record
 	ip_address_t ip;
 	OS_SYS_Time	life_start;			// The start time when the entry was recorded.
 	uint32_t lifetime;				// Lifetime in seconds.
+	uint16_t query_type;			// The type of query we want an answer for.
 };
 typedef struct dns_hostname_query_record dns_hostname_query_record_t;
 
@@ -130,7 +131,7 @@ extern void dns_unlock_host_list(void);
 extern int dns_host_data_init(void);
 
 extern const uint8_t *dns_skip_name(const uint8_t *p, const uint8_t *end);
-extern int dns_uncompress_domain(const uint8_t *msg, int ix, int length, uint8_t *buffer);
+extern int dns_uncompress_domain(const uint8_t *msg, int ix, int length, uint8_t *buffer, int buffer_length);
 extern int dns_are_labels_equal(const uint8_t *label1, const uint8_t *label2);
 extern int dns_are_domains_equal(const uint8_t *d1, const uint8_t *d2);
 extern int dns_label_to_number(const uint8_t *p);
@@ -142,8 +143,8 @@ extern int dns_retrieve_query_result(int ix, ip_address_t *host_ip, uint32_t que
 
 #endif
 
-// To save stack space just use 128, domain names can be up to 256 bytes, but we are not going to deal with anything that long.
-#define DNS_DOMAIN_BUFFER_SIZE 128
+// To save stack space just use 128, domain names can be up to 255 bytes, but we are not going to deal with anything that long.
+#define MDNS_DOMAIN_BUFFER_SIZE 128
 
 #if defined(NETWORK_MDNS_SUPPORT)
 #define NETWORK_MDNS_PORT 5353

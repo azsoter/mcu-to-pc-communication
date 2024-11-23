@@ -151,9 +151,10 @@ int tcp_connect_to_server(const ip_address_t *ip, uint16_t our_port, uint16_t pe
 // Host name is passed to this routine as an address + length.
 // This function returns 0 on success and a negative number if it could not convert the name to an IP address.
 //
-int local_name_to_ip(ip_address_t *ip, const char *str, size_t len)
+static int local_name_to_ip(ip_address_t *ip, const char *str, size_t len)
 {
-	int res;
+	int it_is_me = 0;
+
 	if ((0 == ip) || (0 == str) || (0 == len))
 	{
 		return -1;
@@ -161,36 +162,33 @@ int local_name_to_ip(ip_address_t *ip, const char *str, size_t len)
 
 	if ((9 == len) && (0 == strncasecmp(str, "localhost", len)))
 	{
+		it_is_me = 1;
+	}
+#if defined(NETWORK_MDNS_SUPPORT)
+	else
+	{
+		if ((len > 6) && (0 == strncasecmp(str + (len - 6), ".local", 6)))
+		{
+			if (mdns_is_name_ours(str, len))
+			{
+				it_is_me = 1;
+			}
+		}
+	}
+#endif
+
+	if (it_is_me)
+	{
 #if defined(NETWORK_IPV6_SUPPORTED)
 		*ip = LoopBackInterface.net_my_link_local_ip6_address;
 		return 0;
 #elif defined(NETWORK_IPV4_SUPPORTED)
 		SET_IPv4_Addr(*ip, LoopBackInterface.net_my_ip_addr);
 		return 0;
-#else
-		return -1; // This should never happen if we actually have network support.
 #endif
 	}
 
-#if defined(NETWORK_MDNS_SUPPORT)
-	if ((len > 6) && (0 == strncasecmp(str + (len - 6), ".local", 6)))
-	{
-		if (mdns_is_name_ours(str, len))	// Check if we are looking for our hostname on the local network.
-		{
-#if defined(NETWORK_IPV6_SUPPORTED)
-			*ip = LoopBackInterface.net_my_link_local_ip6_address;
-			return 0;
-#elif defined(NETWORK_IPV4_SUPPORTED)
-			SET_IPv4_Addr(*ip, LoopBackInterface.net_my_ip_addr);
-			return 0;
-#endif
-		}
-
-		res = mdns_retrieve_host_address(ip, str, len, DEFAULT_DNS_QUERY_TIMEOUT);
-		return res;
-	}
-#endif
-	return -1; // We are out of ideas how to find an IP address for the host, just return failure.
+	return -1; // If all else has failed just return failure.
 }
 
 // Connect to a server that is specified by name (or an IP address as a string).
@@ -232,6 +230,35 @@ int tcp_connect_to_server_by_name(const char *server, size_t len, uint16_t our_p
 		res = tcp_connect_to_server(&server_ip, our_port, peer_port);
 		return res;
 	}
+
+#if defined(NETWORK_MDNS_SUPPORT)
+	if ((len > 6) && (0 == strncasecmp(server + (len - 6), ".local", 6)))
+	{
+#if defined(NETWORK_IPV6_SUPPORTED)
+		res = mdns_retrieve_host_IPvX_address(&server_ip, 1, server, len, DEFAULT_DNS_QUERY_TIMEOUT);
+		if (0 <= res)
+		{
+			res = tcp_connect_to_server(&server_ip, our_port, peer_port);
+			if (0 <= res)
+			{
+				return res;
+			}
+		}
+#endif
+
+#if defined(NETWORK_IPV4_SUPPORTED)
+		res = mdns_retrieve_host_IPvX_address(&server_ip, 0, server, len, DEFAULT_DNS_QUERY_TIMEOUT);
+		if (0 <= res)
+		{
+			res = tcp_connect_to_server(&server_ip, our_port, peer_port);
+			if (0 <= res)
+			{
+				return res;
+			}
+		}
+#endif
+	}
+#endif
 
 #if defined(NETWORK_DNS_SUPPORT)
 	// If DNS is supported assume that the string is a host name and try to retrieve an IP address from a DNS server.
@@ -287,8 +314,19 @@ int string_to_ip(ip_address_t *ip, const char *str, size_t len)
 	res = local_name_to_ip(ip, str, len);
 	if (0 == res)
 	{
-		return res;
+		return 0;
 	}
+
+#if defined(NETWORK_MDNS_SUPPORT)
+	if ((len > 6) && (0 == strncasecmp(str + (len - 6), ".local", 6)))
+	{
+		res = mdns_retrieve_host_address(ip, str, len, DEFAULT_DNS_QUERY_TIMEOUT);
+		if (0 <= res)
+		{
+			return 0;
+		}
+	}
+#endif
 
 #if defined(NETWORK_DNS_SUPPORT)
 	res = dns_retrieve_host_address(ip, str, len, DEFAULT_DNS_QUERY_TIMEOUT);

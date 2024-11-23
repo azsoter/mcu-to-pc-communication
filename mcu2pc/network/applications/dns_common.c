@@ -92,7 +92,7 @@ int dns_are_labels_equal(const uint8_t *label1, const uint8_t *label2)
 // It returns -1 if decompression has failed, such as a compressed field has the wrong offset or we ran out of buffer space.
 // We probably will want to ignore those packets anyway.
 // On success it returns the length of the uncompressed domain name.
-int dns_uncompress_domain(const uint8_t *msg, int ix, int length, uint8_t *buffer)
+int dns_uncompress_domain(const uint8_t *msg, int ix, int length, uint8_t *buffer, int buffer_length)
 {
 	uint8_t c;
 	int out_cnt = 0;
@@ -130,7 +130,7 @@ int dns_uncompress_domain(const uint8_t *msg, int ix, int length, uint8_t *buffe
 			}
 			else
 			{
-				if ((out_cnt + c) >= DNS_DOMAIN_BUFFER_SIZE)
+				if ((out_cnt + c) >= buffer_length)
 				{
 					return -1;	// Failed to copy.
 				}

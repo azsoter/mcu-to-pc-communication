@@ -36,24 +36,15 @@ extern "C" {
 
 #if defined(NETWORK_DNS_SUPPORT)
 
-// Add a DNS server to the list of DNS servers.
-// Servers are specified by their IP address.
-// A network interface is provided since some addresses (e.g. IPv6 Link-local) are only accessible over a certain interface,
-// so there is no point trying to send queries over some other interface.
-// Lifetime is in seconds. 0 Means already expired. All ones (0xFFFFFFFF) means never expire.
-//
 extern int record_dns_server(const ip_address_t *ip, uint32_t lifetime, const network_interface_t *net);
-
 extern int dns_retrieve_host_address(ip_address_t *host_ip, const char *hostname, size_t hostname_length, uint32_t query_timeout_ms);
-
 extern int dns_retrieve_host_IPvX_address(ip_address_t *host_ip, int ipv6_addr, const char *hostname, size_t hostname_length, uint32_t query_timeout_ms);
-
 extern int dns_init(void);
-
 #endif // NETWORK_DNS_SUPPORT
 
 #if defined(NETWORK_MDNS_SUPPORT)
 extern int mdns_retrieve_host_address(ip_address_t *host_ip, const char *hostname, size_t hostname_length, uint32_t query_timeout_ms);
+extern int mdns_retrieve_host_IPvX_address(ip_address_t *host_ip, int ipv6_addr, const char *hostname, size_t hostname_length, uint32_t query_timeout_ms);
 extern int mdns_set_our_hostname(const uint8_t *name, int name_length);
 extern int mdns_get_our_hostname(uint8_t *buffer);
 extern int mdns_is_name_ours(const char *name, int name_length);
