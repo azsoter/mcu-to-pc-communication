@@ -67,20 +67,16 @@ void tcp_lock_connection(tcp_connection_t *con)
 {
 	int index = tcp_index_of_connection(con);
 	// PRINTF("tcp_lock_connection(%u)\r\n", index);
+	// PRINTF("%2u: tcp_lock_connection(%u)\r\n", RTOS_GetCurrentTask()->Priority, index);
 	OS_SYS_ASSERT((0 <= index) && (MAX_NUMBER_OF_TCP_CONNECTIONS > index));
 	OS_SYS_GETSEMAPHORE(tcp_connection_locks[index], OS_SYS_TIMEOUT_FOREVER);
-	/*
-	if (0 != RTOS_PeekSemaphore(&tcp_connection_locks[index]))
-	{
-		PRINTF("FATAL INTERNAL ERROR: Lock %u is not locked (%u).\r\n", index, RTOS_PeekSemaphore(&tcp_connection_locks[index]));
-	}
-	*/
 }
 
 void tcp_unlock_connection(tcp_connection_t *con)
 {
 	int index = tcp_index_of_connection(con);
 	// PRINTF("tcp_unlock_connection(%u)\r\n", index);
+	// PRINTF("%2u: tcp_unlock_connection(%u)\r\n", RTOS_GetCurrentTask()->Priority, index);
 	OS_SYS_ASSERT((0 <= index) && (MAX_NUMBER_OF_TCP_CONNECTIONS > index));
 	OS_SYS_POSTSEMAPHORE(tcp_connection_locks[index]);
 }
@@ -284,6 +280,10 @@ tcp_connection_t *tcp_find_newly_established_connection(uint16_t port)
 						tcp_unlock_connection(con);
 					}
 				}
+			}
+			else
+			{
+				tcp_unlock_connection(con);
 			}
 		}
 	}
