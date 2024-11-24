@@ -52,6 +52,8 @@
 
 // #define MDNS_VERBOSE 1
 
+#define MDNS_NUMBER_OF_PROBES 3
+
 #define MDNS_TTL_SECONDS 120
 #if !defined(NETWORK_OUR_HOSTNAME)
 #define NETWORK_OUR_HOSTNAME { 0 }
@@ -83,11 +85,14 @@ void unlock_mDNS(void)
 	OS_SYS_POSTSEMAPHORE(mdns_lock);
 }
 
-// Set our local hostname. DNS hostnames must be 63 characters or less.
+// Set our local host name. DNS host names must be 63 characters or less.
 // This function returns zero on success and a negative value on failure.
 //
 int mdns_set_our_hostname(const uint8_t *name, int name_length)
 {
+	int i;
+	network_interface_t *net;
+
 	if ((0 == name) || (0 >= name_length) || (63 < name_length))
 	{
 		return -1;
@@ -96,11 +101,21 @@ int mdns_set_our_hostname(const uint8_t *name, int name_length)
 	lock_mDNS();
 		memcpy(local_hostname + 1, name, name_length);
 		local_hostname[0] = name_length;
+		for (i = 0; 0 != NetworkInterfaces[i]; i++)
+		{
+			net = NetworkInterfaces[i];
+			if (NetIF_Ethernet == net->interface_type)
+			{
+				net->net_local_hostname_duplicate = 0;
+				net->net_mdns_down_counter = MDNS_NUMBER_OF_PROBES;
+				net->net_mds_probing_done = 0;
+			}
+		}
 	unlock_mDNS();
 	return 0;
 }
 
-// Retrieve our local hostname and copy it to buffer.
+// Retrieve our local host name and copy it to buffer.
 // The buffer passed to this routine must have enough space to hold at least 63 characters.
 // This function returns the number of characters copied.
 //
@@ -1544,7 +1559,7 @@ void mdns_network_interface_down(network_interface_t *net)
 void mdns_network_interface_event(network_interface_t *net)
 {
 	lock_mDNS();
-		net->net_mdns_down_counter = 3;
+		net->net_mdns_down_counter = MDNS_NUMBER_OF_PROBES;
 		net->net_mds_probing_done = 0;
 	unlock_mDNS();
 }
@@ -1568,7 +1583,7 @@ void mdns_periodic(network_interface_t *net)
 						if (0 == --(net->net_mdns_down_counter))
 						{
 							net->net_mds_probing_done = 1;
-							net->net_mdns_down_counter = 3;
+							net->net_mdns_down_counter = MDNS_NUMBER_OF_PROBES;
 						}
 					}
 				}
