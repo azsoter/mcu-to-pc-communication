@@ -476,7 +476,7 @@ int process_tcp_packet(tcp_connection_t *con, network_packet_info_t *np, tcp_seg
 					PUTS("TCP: Incoming connection: Failed to find a free connection (socket) structure.\r\n");
 				}
 #endif
-				// We ran out of connection structure, simply refuse whatever the other side is trying to request.
+				// We ran out of connection structures, simply refuse whatever the other side is trying to request.
 				return create_tcp_segment_header(np, oh, 0, TCP_FLAG_RST|TCP_FLAG_ACK, 0, con->our_seqno, seq_no + 1);
 			}
 			tcp_lock_connection(c);
@@ -489,7 +489,7 @@ int process_tcp_packet(tcp_connection_t *con, network_packet_info_t *np, tcp_seg
 			}
 			else
 			{
-				con->use_timestamps = 0;
+				c->use_timestamps = 0;
 			}
 #endif
 			c->connection_details = con->connection_details;
@@ -503,7 +503,7 @@ int process_tcp_packet(tcp_connection_t *con, network_packet_info_t *np, tcp_seg
 			c->connection_details.type = np->type;
 			c->connection_details.net = np->net;
 			tcp_adjust_mss(c, &incoming_options);
-			// c->connection_details.payload_offset = sizeof(ethernet_header_t) + sizeof(ip4_header_t); /** TODO May need to change this. **/
+
 #if defined(NETWORK_IPV6_SUPPORTED)
 			if (np->is_ipv6)
 			{
