@@ -30,7 +30,6 @@
 #if defined(NETWORK_TCP_SUPPORTED)
 #include <tcp.h>
 #include <tcp_internals.h>
-// #include <ethernet.h>
 #include <net_interface.h>
 #include <os_sys.h>
 #include <printing.h>
@@ -173,13 +172,17 @@ int tcp_tick(uint32_t delta_ms)
 		}
 
 		tcp_lock_connection(con);
-		//PRINTF("tcp_slow_tick() state = %u retransmit_count = %u retransmit timeout = %u output = %u user_close = %u\r\n\r\n", con->state, con->retransmit_count, con->retransmit_timer_ms, con->output_bytes_in_buffer, con->user_close);
+#if 0
+		PRINTF("tcp_slow_tick() state = %u, timeout timer = %u, retransmit_count = %u, retransmit timeout = %u, output = %u, user_close = %u\r\n\r\n", con->state, con->timeout_timer_ms, con->retransmit_count, con->retransmit_timer_ms, con->output_bytes_in_buffer, con->user_close);
+#endif
 		switch(con->state)
 		{
 		case TCP_STATE_CLOSED:
-			if (con->user_close)
+			if (con->incoming || con->user_close)
 			{
 				// If the connection is in the closed state and the user has also called close on it, recycle it.
+				// If the socket was still not picked up by accept() and it is already closed, just clean it up anyway
+				// to free up resources associated with it.
 				tcp_cleanup_connection_structure(con);
 			}
 			break;
@@ -241,21 +244,7 @@ int tcp_tick(uint32_t delta_ms)
 		case TCP_STATE_CLOSE_WAIT:
 		case TCP_STATE_ESTABLISHED:
 			// PRINTF("tcp_slow_tick() state = %u retransmit_count = %u retransmit timeout = %u output = %u user_close = %u\r\n\r\n", con->state, con->retransmit_count, con->retransmit_timer_ms, con->output_bytes_in_buffer, con->user_close);
-#if 0
-			if (con->user_close && con->linger)
-			{
-				expired = tcp_decrease_remaining_timeout(&(con->linger_timeout_ms), delta_ms);
-				if (expired)
-				{
-					tcp_send_reset(con);
-					tcp_change_state(con, TCP_STATE_CLOSED);
-					tcp_cleanup_connection_structure(con);
-					tcp_connection_signal_input(con);
-					tcp_connection_signal_output(con);
-					break;
-				}
-			}
-#endif
+
 			if (tcp_handle_linger(con, delta_ms))
 			{
 				break;
@@ -343,6 +332,18 @@ int tcp_tick(uint32_t delta_ms)
 					}
 					else // User hasn't closed yet.
 					{
+						if ((TCP_STATE_CLOSE_WAIT == con->state) && con->incoming && (0 == con->input_bytes_in_buffer))
+						{
+							// This is a socket that a client has connected to and then disconnected from it without sending us any data
+							// before accept() would have passed it to the application level.
+							// Just proceed to close it anyway in order to free up resources.
+							active++; // No more output, but we are trying to close, it means activity.
+							con->out_flags = TCP_FLAG_ACK | TCP_FLAG_FIN;
+							tcp_transmit_data(con);
+							tcp_change_state(con, TCP_STATE_LASTACK);
+							con->timeout_timer_ms = 2 * TCP_MSL;
+							break;
+						}
 #if defined(TCP_KEEPALIVE)
 						if (con->keep_alive)
 						{
@@ -350,7 +351,7 @@ int tcp_tick(uint32_t delta_ms)
 							{
 								if (con->retransmit_count > con->keepalive_retries)
 								{
-									// We are fresh out of keepalive retries, just close the socket.
+									// We are fresh out of keep alive retries, just close the socket.
 									tcp_change_state(con, TCP_STATE_CLOSED);
 								}
 								else
