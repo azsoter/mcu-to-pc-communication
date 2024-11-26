@@ -506,6 +506,14 @@ int process_tcp_packet(tcp_connection_t *con, network_packet_info_t *np, tcp_seg
 				c->use_timestamps = 0;
 			}
 #endif
+			c->linger_timeout_ms = con->linger_timeout_ms;
+			c->linger = con->linger;
+#if defined(TCP_KEEPALIVE)
+			c->keep_alive = con->keep_alive;
+			c->keepalive_idle = con->keepalive_idle;
+			c->keepalive_interval = con->keepalive_interval;
+			c->keepalive_retries = con->keepalive_retries;
+#endif
 			c->connection_details = con->connection_details;
 			c->connection_details.peer_ip = np->peer_ip;
 			c->connection_details.peer_port = np->peer_port;
