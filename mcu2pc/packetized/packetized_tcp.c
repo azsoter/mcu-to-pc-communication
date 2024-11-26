@@ -359,42 +359,6 @@ int packetized_tcp_Receiver(PacketizedProtoHandler_t *pph)
 	return 0;
 }
 
-// Recycle the socket as soon as it is closed.
-static void dont_linger(int sd)
-{
-	int res;
-	struct linger l;
-	l.l_onoff = 1;
-	l.l_linger = 0;
-	res = setsockopt(sd, SOL_SOCKET, SO_LINGER, &l, sizeof(l));
-	PRINTF("setsockopt(sd, SOL_SOCKET, SO_LINGER, {%d, %d}, ..) = %d\r\n", l.l_onoff, l.l_linger, res);
-}
-
-static void tweak_keepalive(int sd)
-{
-	int res;
-	int tmp;
-	tmp = 1;
-	socklen_t ol = sizeof(int);
-	res = getsockopt(sd, SOL_SOCKET, SO_KEEPALIVE, &tmp, &ol);
-	PRINTF("getsockopt(sd, SOL_SOCKET, SO_KEEPALIVE,..) = %d, val = %d\r\n", res, tmp);
-	tmp = 1;
-	res = setsockopt(sd, SOL_SOCKET, SO_KEEPALIVE, &tmp, sizeof(int));
-	PRINTF("setsockopt(sd, SOL_SOCKET, SO_KEEPALIVE,..) = %d\r\n", res);
-
-	tmp = 600;
-	res = setsockopt(sd, IPPROTO_TCP, TCP_KEEPIDLE, &tmp, sizeof(int));
-	PRINTF("setsockopt(sd, IPPROTO_TCP, TCP_KEEPIDLE, %d, ..) = %d\r\n", tmp, res);
-
-	tmp = 60;
-	res = setsockopt(sd, IPPROTO_TCP, TCP_KEEPINTVL, &tmp, sizeof(int));
-	PRINTF("setsockopt(sd, IPPROTO_TCP, TCP_KEEPINTVL, %d, ..) = %d\r\n", tmp, res);
-
-	tmp = 8;
-	res = setsockopt(sd, IPPROTO_TCP, TCP_KEEPCNT, &tmp, sizeof(int));
-	PRINTF("setsockopt(sd, IPPROTO_TCP, TCP_KEEPCNT, %d, ..) = %d\r\n", tmp, res);
-}
-
 void packetized_tcp_ReceiverLoop(PacketizedProtoHandler_t *pph)
 {
 	struct sockaddr_in address;
@@ -423,8 +387,8 @@ void packetized_tcp_ReceiverLoop(PacketizedProtoHandler_t *pph)
 			PRINTF("Accepted socket = %u\r\n", sc);
 		}
 
-		dont_linger(sc);
-		tweak_keepalive(sc);
+		set_linger(sc, 0);
+		set_keepalive(sc, 600, 60, 8);
 
 		pph->dev = (void *)sc;
 		do {
