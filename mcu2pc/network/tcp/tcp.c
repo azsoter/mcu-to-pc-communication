@@ -238,6 +238,20 @@ void tcp_change_state(tcp_connection_t *con, tcp_state_t new_state)
 	con->state = new_state;
 }
 
+// Do something to terminate a connection
+// e.g. in situations when the other side seems unresponsive and we have timed out.
+// 2024-11-26
+//
+int tcp_terminate_connection_unexpectedly(tcp_connection_t *con)
+{
+	tcp_send_reset(con);
+	tcp_change_state(con, TCP_STATE_CLOSED);
+	con->newly_established = 0;	// Even if it was a new connection, just get rid of it, do NOT pass it to accept().
+	tcp_connection_signal_input(con);
+	tcp_connection_signal_output(con);
+	return 0;
+}
+
 struct tcp_options
 {
 	uint32_t timestamp;

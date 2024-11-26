@@ -132,6 +132,8 @@ int tcp_decrease_remaining_timeout(uint32_t *timeout, uint32_t delta)
 	return 0;
 }
 
+// Handle lingering.
+//
 int tcp_handle_linger(tcp_connection_t *con, uint32_t delta_ms)
 {
 	int expired;
@@ -154,7 +156,12 @@ int tcp_handle_linger(tcp_connection_t *con, uint32_t delta_ms)
 	return 0;
 }
 
+// Run this periodically to handle retransmissions, timeouts, etc.
 // Returns the number of connections that are active and may need attention in the near future (before the peer does something).
+//
+// It is a gigantic switch() statement which is a bit weird, but unless it gets too messy to read there is no particular
+// pressure to refactor it (and e.g. move each case into a separate function).
+//
 int tcp_tick(uint32_t delta_ms)
 {
 	int i;
@@ -233,10 +240,11 @@ int tcp_tick(uint32_t delta_ms)
 #if defined(NETWORK_VERBOSE_TCP_STATE)
 					if (0 != (network_verbose & NETWORK_VERBOSE_TCP_STATE))
 					{
-						PRINTF("TCP: Connection timer has expired for incoming connection, recycling connection structure [%u] .\r\n", tcp_index_of_connection(con));
+						PRINTF("TCP: Connection timer has expired for incoming connection [%u] -- terminating it.\r\n", tcp_index_of_connection(con));
 					}
 #endif
-					tcp_cleanup_connection_structure(con);
+					tcp_terminate_connection_unexpectedly(con); // 2024-11-26
+					//tcp_cleanup_connection_structure(con);
 				}
 			}
 			break;
@@ -283,11 +291,12 @@ int tcp_tick(uint32_t delta_ms)
 								PRINTF("The other side seems to be dead [%u], bailing out.\r\n", tcp_index_of_connection(con));
 							}
 #endif
-							tcp_send_reset(con);
-							tcp_change_state(con, TCP_STATE_CLOSED);
-							con->connection_reset = 1;
-							tcp_connection_signal_input(con);
-							tcp_connection_signal_output(con);
+							tcp_terminate_connection_unexpectedly(con); // 2024-11-26
+							// tcp_send_reset(con);
+							// tcp_change_state(con, TCP_STATE_CLOSED);
+							// con->connection_reset = 1;
+							// tcp_connection_signal_input(con);
+							// tcp_connection_signal_output(con);
 							break;
 						}
 					}
@@ -352,7 +361,8 @@ int tcp_tick(uint32_t delta_ms)
 								if (con->retransmit_count > con->keepalive_retries)
 								{
 									// We are fresh out of keep alive retries, just close the socket.
-									tcp_change_state(con, TCP_STATE_CLOSED);
+									tcp_terminate_connection_unexpectedly(con); // 2024-11-26
+									// tcp_change_state(con, TCP_STATE_CLOSED);
 								}
 								else
 								{

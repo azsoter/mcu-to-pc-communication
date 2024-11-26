@@ -137,6 +137,7 @@ extern int create_sync_header(tcp_connection_t *con, tcp_segment_header_t *oh, u
 extern int create_probe_header(tcp_connection_t *con, tcp_segment_header_t *oh);
 extern const char *tcp_get_state_name(tcp_state_t state);
 extern void tcp_change_state(tcp_connection_t *con, tcp_state_t new_state);
+extern int tcp_terminate_connection_unexpectedly(tcp_connection_t *con);
 // ------------------------------------------------------------
 extern void tcp_lock_connection(tcp_connection_t *con);
 extern void tcp_unlock_connection(tcp_connection_t *con);
