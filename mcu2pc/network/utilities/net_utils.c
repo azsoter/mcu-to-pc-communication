@@ -43,7 +43,7 @@
 
 // Create a server listening on the specified port.
 //
-int tcp_server_socket(uint16_t port)
+int tcp_server_socket(uint16_t port, int backlog)
 {
 	int res, s;
 	struct sockaddr_in address;
@@ -83,7 +83,7 @@ int tcp_server_socket(uint16_t port)
 		return res;
 	}
 
-	res = socket_listen(s, 1);
+	res = socket_listen(s, backlog);
 
 	if (0 > res)
 	{

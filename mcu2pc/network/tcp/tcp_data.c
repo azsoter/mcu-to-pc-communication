@@ -368,6 +368,63 @@ tcp_connection_t *tcp_find_port(uint16_t port)
 	return 0;
 }
 // ---------------------------------------------------------------------------------------------------------
+int tcp_count_dependents(tcp_connection_t *con)
+{
+	uint16_t port;
+	int count = 0;
+	int i;
+	tcp_connection_t *c;
+
+	if (0 == con)
+	{
+		return 0;
+	}
+
+	port = con->connection_details.our_port;
+	for (i = 0; i < MAX_NUMBER_OF_TCP_CONNECTIONS; i++)
+	{
+		c = &(tcp_connections[i]);
+		if (c->in_use && c->incoming && (port == c->connection_details.our_port))
+		{
+			tcp_lock_connection(c);
+				if (c->in_use && c->incoming && (port == c->connection_details.our_port)) // Re-check after locking.
+				{
+					count += 1;
+				}
+			tcp_unlock_connection(c);
+		}
+	}
+	return count;
+}
+
+void tcp_cull_dependents(tcp_connection_t *con)
+{
+	uint16_t port;
+	int i;
+	tcp_connection_t *c;
+
+	if (0 == con)
+	{
+		return;
+	}
+
+	port = con->connection_details.our_port;
+	for (i = 0; i < MAX_NUMBER_OF_TCP_CONNECTIONS; i++)
+	{
+		c = &(tcp_connections[i]);
+		if (c->in_use && c->incoming && (port == c->connection_details.our_port))
+		{
+			tcp_lock_connection(c);
+				if (c->in_use && c->incoming && (port == c->connection_details.our_port)) // Re-check after locking.
+				{
+					tcp_terminate_connection_unexpectedly(c);
+
+				}
+			tcp_unlock_connection(c);
+		}
+	}
+}
+// ---------------------------------------------------------------------------------------------------------
 int tcp_copy_data(uint8_t *to, const uint8_t *from, int space, int length)
 {
 	int cnt = (space <= length) ? space : length;
@@ -375,8 +432,6 @@ int tcp_copy_data(uint8_t *to, const uint8_t *from, int space, int length)
 	return cnt;
 }
 // ---------------------------------------------------------------------------------------------------------
-
-// ------------------------------------------------------------------------------------------
 int tcp_is_readable(const tcp_connection_t *con)
 {
 	if (!con->in_use)

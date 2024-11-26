@@ -681,6 +681,8 @@ static void tweak_keepalive(int sd, int idle, int interval, int count)
 	res = setsockopt(sd, IPPROTO_TCP, TCP_KEEPCNT, &tmp, sizeof(int));
 #if defined(DEBUG_TELNET)
 	PRINTF("setsockopt(sd, IPPROTO_TCP, TCP_KEEPCNT, %d, ..) = %d\r\n", tmp, res);
+#else
+	(void)res; // To pacify compilers.
 #endif
 }
 
@@ -692,7 +694,11 @@ static void dont_linger(int sd)
 	l.l_onoff = 1;
 	l.l_linger = 0;
 	res = setsockopt(sd, SOL_SOCKET, SO_LINGER, &l, sizeof(l));
+#if defined(DEBUG_TELNET)
 	PRINTF("setsockopt(sd, SOL_SOCKET, SO_LINGER, {%d, %d}, ..) = %d\r\n", l.l_onoff, l.l_linger, res);
+#else
+	(void)res; // To pacify compilers.
+#endif
 }
 // ------------------------------------------------------------------------------------------------
 // Telnet server thread.
@@ -702,7 +708,7 @@ void forth_telnet_server(void *p)
 	socklen_t addrlen = sizeof(address);
 	int res, s, sc;
 
-	s = tcp_server_socket(23);
+	s = tcp_server_socket(TELNET_SERVER_PORT, 1);
 
 	if (0 > s)
 	{

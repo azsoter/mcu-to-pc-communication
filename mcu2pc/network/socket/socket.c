@@ -752,6 +752,9 @@ int socket_listen(int sockfd, int backlog)
 	}
 	else
 	{
+		backlog = (backlog < 1) ? 1 : backlog;
+		backlog = (backlog >= MAX_NUMBER_OF_TCP_CONNECTIONS) ? (MAX_NUMBER_OF_TCP_CONNECTIONS - 1) : backlog;
+		con->backlog = backlog;
 		tcp_change_state(con, TCP_STATE_LISTEN);
 		res = 0;
 	}

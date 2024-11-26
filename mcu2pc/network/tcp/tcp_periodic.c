@@ -120,6 +120,20 @@ int tcp_send_reset(tcp_connection_t *con)
 	return res;
 }
 
+// Do something to terminate a connection
+// e.g. in situations when the other side seems unresponsive and we have timed out.
+// 2024-11-26
+//
+int tcp_terminate_connection_unexpectedly(tcp_connection_t *con)
+{
+	tcp_send_reset(con);
+	tcp_change_state(con, TCP_STATE_CLOSED);
+	con->newly_established = 0;	// Even if it was a new connection, just get rid of it, do NOT pass it to accept().
+	tcp_connection_signal_input(con);
+	tcp_connection_signal_output(con);
+	return 0;
+}
+
 int tcp_decrease_remaining_timeout(uint32_t *timeout, uint32_t delta)
 {
 	if (*timeout <= delta)

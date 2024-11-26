@@ -401,7 +401,7 @@ void packetized_tcp_ReceiverLoop(PacketizedProtoHandler_t *pph)
 	socklen_t addrlen = sizeof(address);
 	int res, s, sc;
 
-	s = tcp_server_socket(12345);
+	s = tcp_server_socket(PACKETIZED_PROTOCOL_TCP_PORT, 1);
 
 	if (0 > s)
 	{

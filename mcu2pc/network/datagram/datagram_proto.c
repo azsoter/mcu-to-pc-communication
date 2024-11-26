@@ -46,7 +46,7 @@
 #include <datagram_proto_handler.h>
 #include <datagram_proto_internal.h>
 
-uint16_t datagram_handler_port = 12345;
+uint16_t datagram_handler_port = DATAGRAM_TRANSPORT_UDP_PORT;
 
 DatagramHandler_t dgHandler;
 

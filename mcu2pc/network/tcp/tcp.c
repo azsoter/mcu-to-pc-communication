@@ -238,20 +238,6 @@ void tcp_change_state(tcp_connection_t *con, tcp_state_t new_state)
 	con->state = new_state;
 }
 
-// Do something to terminate a connection
-// e.g. in situations when the other side seems unresponsive and we have timed out.
-// 2024-11-26
-//
-int tcp_terminate_connection_unexpectedly(tcp_connection_t *con)
-{
-	tcp_send_reset(con);
-	tcp_change_state(con, TCP_STATE_CLOSED);
-	con->newly_established = 0;	// Even if it was a new connection, just get rid of it, do NOT pass it to accept().
-	tcp_connection_signal_input(con);
-	tcp_connection_signal_output(con);
-	return 0;
-}
-
 struct tcp_options
 {
 	uint32_t timestamp;
@@ -480,6 +466,19 @@ int process_tcp_packet(tcp_connection_t *con, network_packet_info_t *np, tcp_seg
 	case TCP_STATE_LISTEN:
 		if (0 != (flags & TCP_FLAG_SYN))
 		{
+			if  (tcp_count_dependents(con) > con->backlog)
+			{
+#if defined(NETWORK_VERBOSE_TCP_INTERACTION) || defined(NETWORK_VERBOSE_ERROR)
+				if (0 != (network_verbose & (NETWORK_VERBOSE_TCP_INTERACTION | NETWORK_VERBOSE_ERROR)))
+				{
+					PRINTF("TCP: Incoming connection to port %u is refused because of backlog limit.\r\n", con->connection_details.our_port);
+				}
+#endif
+
+				// Pending connections have reached the backlog limit, simply refuse whatever the other side is trying to request.
+				return create_tcp_segment_header(np, oh, 0, TCP_FLAG_RST|TCP_FLAG_ACK, 0, con->our_seqno, seq_no + 1);
+			}
+
 			tcp_connection_t *c = grab_an_unused_tcp_connection();
 
 			if (0 == c)

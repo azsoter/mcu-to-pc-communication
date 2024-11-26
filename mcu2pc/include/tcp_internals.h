@@ -1,11 +1,30 @@
 /*
- * tcp_internals.h
- *
- *  Created on: Nov 15, 2020
- *      Author: Andras Zsoter andras.zsoter@aequorix.com
- *
- *      Copyright (c) Andras Zsoter 2020-2024. All rights reserved.
- */
+* tcp_internals.h
+*
+*  Created on: Nov 15, 2020
+*      Author: Andras Zsoter andras.zsoter@aequorix.com
+*
+*      Copyright (c) Andras Zsoter 2020-2024.
+*
+* Permission is hereby granted, free of charge, to any person obtaining a copy
+* of this software and associated documentation files (the "Software"), to deal
+* in the Software without restriction, including without limitation the rights
+* to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+* copies of the Software, and to permit persons to whom the Software is
+* furnished to do so, subject to the following conditions:
+*
+* The above copyright notice and this permission notice shall be included in
+* all copies or substantial portions of the Software.
+*
+* THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+* IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+* FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+* AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+* LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+* OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
+* THE SOFTWARE.
+*
+*/
 
 #ifndef TCP_INTERNALS_H_
 #define TCP_INTERNALS_H_
@@ -100,6 +119,7 @@ struct tcp_connection
 	uint8_t write_output_buffer_index;
 #endif
 	tcp_state_t state;
+	int backlog;						// Used for listening sockets.
 	unsigned int in_use:1;				// Connection structure is in use.
 	unsigned int user_close:1;			// User has requested the socket to close.
 	unsigned int shutdown_transmitter:1; // User requested to shut down the transmitter.
@@ -146,6 +166,8 @@ extern int  tcp_connection_wait_input(tcp_connection_t *con, OS_SYS_Time time_ou
 extern void tcp_connection_signal_output(tcp_connection_t *con);
 extern int  tcp_connection_wait_output(tcp_connection_t *con, OS_SYS_Time time_out);
 extern void tcp_connection_reset_output(tcp_connection_t *con);
+extern int tcp_count_dependents(tcp_connection_t *con);
+extern void tcp_cull_dependents(tcp_connection_t *con);
 
 extern int tcp_copy_data(uint8_t *to, const uint8_t *from, int space, int length);
 extern int tcp_index_of_connection(const tcp_connection_t *con);

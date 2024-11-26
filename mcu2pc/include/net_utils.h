@@ -35,7 +35,7 @@ extern "C" {
 
 #include <in.h>
 
-extern int tcp_server_socket(uint16_t port);
+extern int tcp_server_socket(uint16_t port, int backlog);
 extern int tcp_connect_to_server(const ip_address_t *ip, uint16_t our_port, uint16_t peer_port);
 extern int tcp_connect_to_server_by_name(const char *server, size_t len, uint16_t our_port, uint16_t peer_port);
 

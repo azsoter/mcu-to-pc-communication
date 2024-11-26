@@ -1065,7 +1065,7 @@ void httpd_loop(void *p)
 		return;
 	}
 
-	s = tcp_server_socket(HTTP_SERVER_PORT);
+	s = tcp_server_socket(HTTP_SERVER_PORT, HTTDP_NUMBER_OF_CONNECTIONS);
 
 	if (0 > s)
 	{

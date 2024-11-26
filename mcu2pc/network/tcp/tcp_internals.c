@@ -54,6 +54,7 @@ int tcp_user_close(tcp_connection_t *con)
 		break;
 
 	case TCP_STATE_LISTEN: // Socket is listening (not connected to a peer), just clean it up.
+		tcp_cull_dependents(con);
 		tcp_cleanup_connection_structure(con);
 		break;
 
@@ -134,20 +135,7 @@ int tcp_user_read(tcp_connection_t *con, uint8_t *user_buffer, int length)
 	}
 
 	tcp_lock_connection(con);
-	/*
-	if (!con->user_close)
-	{
-		if ((TCP_STATE_ESTABLISHED == con->state) || (TCP_STATE_CLOSE_WAIT == con->state) || (TCP_STATE_FIN_WAIT1 == con->state) || (TCP_STATE_FIN_WAIT2 == con->state))
-		{
-			res = tcp_read_incoming_data(con, user_buffer, length);
-		}
-	}
-	else
-	{
-		res = 0;
-	}
-	*/
-	res = tcp_read_incoming_data(con, user_buffer, length);
+		res = tcp_read_incoming_data(con, user_buffer, length);
 	tcp_unlock_connection(con);
 
 	return res;
