@@ -147,6 +147,50 @@ int tcp_connect_to_server(const ip_address_t *ip, uint16_t our_port, uint16_t pe
 	return s;
 }
 
+// Set linger on/off and linger time.
+//
+int set_linger(int sd, int linger_time)
+{
+	int res;
+	struct linger l;
+	l.l_onoff = 1;
+	l.l_linger = linger_time;
+	res = setsockopt(sd, SOL_SOCKET, SO_LINGER, &l, sizeof(l));
+	return res;
+}
+
+// Set parameters for keep alive.
+//
+int set_keepalive(int sd, int idle, int interval, int count)
+{
+	int ret = 0;
+	int res;
+	int tmp;
+	tmp = 1;
+	socklen_t ol = sizeof(int);
+
+
+	tmp = 1;
+	res = setsockopt(sd, SOL_SOCKET, SO_KEEPALIVE, &tmp, sizeof(int));
+	ret = (0 > res) ? -1 : ret;
+
+
+	tmp = idle;
+	res = setsockopt(sd, IPPROTO_TCP, TCP_KEEPIDLE, &tmp, sizeof(int));
+	ret = (0 > res) ? -1 : ret;
+
+
+	tmp = interval;
+	res = setsockopt(sd, IPPROTO_TCP, TCP_KEEPINTVL, &tmp, sizeof(int));
+	ret = (0 > res) ? -1 : ret;
+
+	tmp = count;
+	res = setsockopt(sd, IPPROTO_TCP, TCP_KEEPCNT, &tmp, sizeof(int));
+	ret = (0 > res) ? -1 : ret;
+
+	return ret;
+}
+// ---------------------------------------------------------------------------------------------------------------------------
 // Convert a local host name to an IP address.
 // Host name is passed to this routine as an address + length.
 // This function returns 0 on success and a negative number if it could not convert the name to an IP address.

@@ -648,60 +648,8 @@ int forth_run_forth_network(int sd, unsigned int dstack_cells, unsigned int rsta
     return Forth(rctx, cmd, strlen(cmd), 1);
 }
 // ------------------------------------------------------------------------------------------------
-static void tweak_keepalive(int sd, int idle, int interval, int count)
-{
-	int res;
-	int tmp;
-	tmp = 1;
-	socklen_t ol = sizeof(int);
-	res = getsockopt(sd, SOL_SOCKET, SO_KEEPALIVE, &tmp, &ol);
-#if defined(DEBUG_TELNET)
-	PRINTF("getsockopt(sd, SOL_SOCKET, SO_KEEPALIVE,..) = %d, val = %d\r\n", res, tmp);
-#endif
-
-	tmp = 1;
-	res = setsockopt(sd, SOL_SOCKET, SO_KEEPALIVE, &tmp, sizeof(int));
-#if defined(DEBUG_TELNET)
-	PRINTF("setsockopt(sd, SOL_SOCKET, SO_KEEPALIVE,..) = %d\r\n", res);
-#endif
-
-	tmp = idle;
-	res = setsockopt(sd, IPPROTO_TCP, TCP_KEEPIDLE, &tmp, sizeof(int));
-#if defined(DEBUG_TELNET)
-	PRINTF("setsockopt(sd, IPPROTO_TCP, TCP_KEEPIDLE, %d, ..) = %d\r\n", tmp, res);
-#endif
-
-	tmp = interval;
-	res = setsockopt(sd, IPPROTO_TCP, TCP_KEEPINTVL, &tmp, sizeof(int));
-#if defined(DEBUG_TELNET)
-	PRINTF("setsockopt(sd, IPPROTO_TCP, TCP_KEEPINTVL, %d, ..) = %d\r\n", tmp, res);
-#endif
-
-	tmp = count;
-	res = setsockopt(sd, IPPROTO_TCP, TCP_KEEPCNT, &tmp, sizeof(int));
-#if defined(DEBUG_TELNET)
-	PRINTF("setsockopt(sd, IPPROTO_TCP, TCP_KEEPCNT, %d, ..) = %d\r\n", tmp, res);
-#else
-	(void)res; // To pacify compilers.
-#endif
-}
-
-// Recycle the socket as soon as it is closed.
-static void dont_linger(int sd)
-{
-	int res;
-	struct linger l;
-	l.l_onoff = 1;
-	l.l_linger = 0;
-	res = setsockopt(sd, SOL_SOCKET, SO_LINGER, &l, sizeof(l));
-#if defined(DEBUG_TELNET)
-	PRINTF("setsockopt(sd, SOL_SOCKET, SO_LINGER, {%d, %d}, ..) = %d\r\n", l.l_onoff, l.l_linger, res);
-#else
-	(void)res; // To pacify compilers.
-#endif
-}
-// ------------------------------------------------------------------------------------------------
 // Telnet server thread.
+//
 void forth_telnet_server(void *p)
 {
 	struct sockaddr_in address;
@@ -716,8 +664,9 @@ void forth_telnet_server(void *p)
 		return;
 	}
 
-	dont_linger(s);
-	tweak_keepalive(s, 30, 15, 4);
+	//dont_linger(s);
+	set_linger(s, 0);
+	set_keepalive(s, 30, 15, 4);
 
 	while (1)
 	{
@@ -733,9 +682,10 @@ void forth_telnet_server(void *p)
 			PRINTF("Accepted socket = %u\r\n", sc);
 		}
 
-		dont_linger(sc);
+		//dont_linger(sc);
 		//tweak_keepalive(sc);
-		tweak_keepalive(sc, 600, 60, 8);
+		set_linger(sc, 0);
+		set_keepalive(sc, 600, 60, 8);
 
 
 		forth_run_forth_network(sc, 128, 128);

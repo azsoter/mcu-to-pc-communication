@@ -867,61 +867,6 @@ void http_daemon_output(httpd_state_t *httpd)
 	httpd->done = 1;
 }
 // ---------------------------------------------------------------------------------------
-// Recycle the socket as soon as it is closed.
-static void set_linger(int sd, int linger_time)
-{
-	int res;
-	struct linger l;
-	l.l_onoff = 1;
-	l.l_linger = linger_time;
-	res = setsockopt(sd, SOL_SOCKET, SO_LINGER, &l, sizeof(l));
-#if defined(HTTPD_DEBUG_SOCKOPTS)
-	PRINTF("setsockopt(sd, SOL_SOCKET, SO_LINGER, {%d, %d}, ..) = %d\r\n", l.l_onoff, l.l_linger, res);
-#else
-	(void)res;
-#endif
-}
-
-static void tweak_keepalive(int sd)
-{
-	int res;
-	int tmp;
-	tmp = 1;
-	socklen_t ol = sizeof(int);
-	res = getsockopt(sd, SOL_SOCKET, SO_KEEPALIVE, &tmp, &ol);
-#if defined(HTTPD_DEBUG_SOCKOPTS)
-	PRINTF("getsockopt(sd, SOL_SOCKET, SO_KEEPALIVE,..) = %d, val = %d\r\n", res, tmp);
-#endif
-
-	tmp = 1;
-	res = setsockopt(sd, SOL_SOCKET, SO_KEEPALIVE, &tmp, sizeof(int));
-#if defined(HTTPD_DEBUG_SOCKOPTS)
-	PRINTF("setsockopt(sd, SOL_SOCKET, SO_KEEPALIVE,..) = %d\r\n", res);
-#endif
-
-	tmp = 600;
-	res = setsockopt(sd, IPPROTO_TCP, TCP_KEEPIDLE, &tmp, sizeof(int));
-#if defined(HTTPD_DEBUG_SOCKOPTS)
-	PRINTF("setsockopt(sd, IPPROTO_TCP, TCP_KEEPIDLE, %d, ..) = %d\r\n", tmp, res);
-#endif
-
-	tmp = 60;
-	res = setsockopt(sd, IPPROTO_TCP, TCP_KEEPINTVL, &tmp, sizeof(int));
-#if defined(HTTPD_DEBUG_SOCKOPTS)
-	PRINTF("setsockopt(sd, IPPROTO_TCP, TCP_KEEPINTVL, %d, ..) = %d\r\n", tmp, res);
-#endif
-
-	tmp = 8;
-	res = setsockopt(sd, IPPROTO_TCP, TCP_KEEPCNT, &tmp, sizeof(int));
-#if defined(HTTPD_DEBUG_SOCKOPTS)
-	PRINTF("setsockopt(sd, IPPROTO_TCP, TCP_KEEPCNT, %d, ..) = %d\r\n", tmp, res);
-#else
-	(void)res;
-#endif
-}
-
-//httpd_state_t httpd_state0 = { httpd_verb_undefined, 0, 0, 0 };
-
 #define HTTDP_NUMBER_OF_CONNECTIONS 2
 httpd_state_t httpd_connections[HTTDP_NUMBER_OF_CONNECTIONS];
 
@@ -1146,7 +1091,7 @@ void httpd_loop(void *p)
 				}
 #endif
 				set_linger(sc, 0);
-				tweak_keepalive(sc);
+				set_keepalive(sc, 600, 60, 8);
 
 				httpd->sd = sc;
 
