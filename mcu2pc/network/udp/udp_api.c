@@ -194,27 +194,36 @@ int udp_trasnmit_packet(network_packet_info_t *np, const uint8_t *buff, int len)
 int udp_send_packet_to(udp_socket_t *con, const uint8_t *src_buffer, int len, const ip_address_t *ip_address, uint16_t port)
 {
 	int res;
-	int is_ipv4;
 	network_interface_t *net;
 	network_packet_info_t npi = { 0 };
 
-#if defined(NETWORK_IPV6_SUPPORTED)
-	is_ipv4 = !con->is_ipv6;
-#else
-	is_ipv4 = 1;
-#endif
 
-
-	net = network_get_suitable_interface(&(con->our_ip_address), ip_address, !is_ipv4);
-	OS_SYS_ASSERT(0 != net);
-
-	if (is_ipv4 && ((len + net->net_ip4_header_size + sizeof(udp_header_t)) > net->net_mtu))
+#if !defined(NETWORK_IPV6_SUPPORTED)
+	if (!con->is_ipv6)
 	{
 		return -1;
 	}
+#endif
+
+#if !defined(NETWORK_IPV4_SUPPORTED)
+	if (con->is_ipv6)
+	{
+		return -1;
+	}
+#endif
+
+	net = network_get_suitable_interface(&(con->our_ip_address), ip_address, con->is_ipv6);
+	OS_SYS_ASSERT(0 != net);
+
+#if defined(NETWORK_IPV4_SUPPORTED)
+	if ((!con->is_ipv6) && ((len + net->net_ip4_header_size + sizeof(udp_header_t)) > net->net_mtu))
+	{
+		return -1;
+	}
+#endif
 
 #if defined(NETWORK_IPV6_SUPPORTED)
-	if ((!is_ipv4) && ((len + net->net_ip6_header_size + sizeof(udp_header_t)) > net->net_mtu))
+	if (con->is_ipv6 && ((len + net->net_ip6_header_size + sizeof(udp_header_t)) > net->net_mtu))
 	{
 		return -1;
 	}
@@ -224,7 +233,7 @@ int udp_send_packet_to(udp_socket_t *con, const uint8_t *src_buffer, int len, co
 	npi.protocol = IP_PROTOCOL_UDP;
 	if (IP_EQ(IP_ADDRESS_ZERO, con->our_ip_address))
 	{
-		if (is_ipv4)
+		if (!con->is_ipv6)
 		{
 #if defined(NETWORK_IPV4_SUPPORTED)
 			SET_IPv4_Addr(npi.our_ip, net->net_my_ip_addr);
@@ -232,12 +241,15 @@ int udp_send_packet_to(udp_socket_t *con, const uint8_t *src_buffer, int len, co
 			return -1;
 #endif
 		}
-#if defined(NETWORK_IPV6_SUPPORTED)
 		else
 		{
+#if defined(NETWORK_IPV6_SUPPORTED)
 			npi.our_ip = *ipv6_choose_our_address(net, ip_address);
-		}
+#else
+			return -1;
 #endif
+
+		}
 	}
 	else
 	{
@@ -245,27 +257,31 @@ int udp_send_packet_to(udp_socket_t *con, const uint8_t *src_buffer, int len, co
 	}
 
 	npi.our_port = con->our_port;
+
 #if defined(NETWORK_ETHERNET_SUPPORTED)
 	npi.our_mac = net->net_my_hw_addr;
 #endif
 
-
-#if defined(NETWORK_IPV6_SUPPORTED)
 	if (con->is_ipv6)
 	{
+#if defined(NETWORK_IPV6_SUPPORTED)
 		npi.type = ETHERTYPE_IPV6;
 		npi.peer_ip = *ip_address;
 		npi.payload_offset = net->net_hw_header_size + net->net_ip6_header_size;
+#else
+		return -1;
+#endif
 	}
 	else
 	{
+#if defined(NETWORK_IPV4_SUPPORTED)
 		npi.type = ETHERTYPE_IP;
 		SET_IPv4_Addr(npi.peer_ip, IPv4_Addr(*ip_address));
 		npi.payload_offset = net->net_hw_header_size + net->net_ip4_header_size;
-	}
 #else
-	npi.peer_ip = *ip_address;
+		return -1;
 #endif
+	}
 	npi.peer_port = port;
 
 #if defined(NETWORK_ETHERNET_SUPPORTED)
