@@ -4,7 +4,7 @@
 *  Created on: Aug 1, 2023
 *      Author: Andras Zsoter andras.zsoter@aequorix.com
 *
-*      Copyright (c) Andras Zsoter 2023.
+*      Copyright (c) Andras Zsoter 2023-2024.
 *
 * Permission is hereby granted, free of charge, to any person obtaining a copy
 * of this software and associated documentation files (the "Software"), to deal
@@ -244,8 +244,8 @@ void ipv6_add_or_update_neighbor_information(ip6_address_t *ip_address, const et
 	entry.is_router = router;
 	entry.is_valid = 1;
 
-#if defined(NETWORK_VERBOSE)
-	if (0 != (network_verbose & NETWORK_VERBOSE_ADDR))
+#if defined(NETWORK_VERBOSE_ROUTING)
+	if (0 != (network_verbose & NETWORK_VERBOSE_ROUTING))
 	{
 		print_ipv6_address_cache_entry(&entry);
 	}
@@ -255,8 +255,8 @@ void ipv6_add_or_update_neighbor_information(ip6_address_t *ip_address, const et
 		update_or_add_cache_entry(&entry, update_only);
 	unlockCache();
 
-#if defined(NETWORK_VERBOSE)
-	if (0 != (network_verbose & NETWORK_VERBOSE_ADDR))
+#if defined(NETWORK_VERBOSE_ROUTING)
+	if (0 != (network_verbose & NETWORK_VERBOSE_ROUTING))
 	{
 		print_ipv6_address_cache(1);
 	}
@@ -270,8 +270,8 @@ int get_destination_ethernet_address_ipv6(const ip_address_t *ip_address, ethern
 	entry.ip_addr = *ip_address;
 	e = find_maching_cache_entry(&entry);
 
-#if defined(NETWORK_VERBOSE)
-	if (0 != (network_verbose & NETWORK_VERBOSE_ADDR))
+#if defined(NETWORK_VERBOSE_ROUTING)
+	if (0 != (network_verbose & NETWORK_VERBOSE_ROUTING))
 	{
 		print_ip6_address(ip_address, "Searching for");
 	}
@@ -279,8 +279,8 @@ int get_destination_ethernet_address_ipv6(const ip_address_t *ip_address, ethern
 
 	if (0 == e)
 	{
-#if defined(NETWORK_VERBOSE)
-		if (0 != (network_verbose & NETWORK_VERBOSE_ADDR))
+#if defined(NETWORK_VERBOSE_ROUTING)
+		if (0 != (network_verbose & NETWORK_VERBOSE_ROUTING))
 		{
 			PUTS("Could not find entry in Address Cache.\r\n");
 		}
@@ -288,8 +288,8 @@ int get_destination_ethernet_address_ipv6(const ip_address_t *ip_address, ethern
 		return -1;
 	}
 
-#if defined(NETWORK_VERBOSE)
-	if (0 != (network_verbose & NETWORK_VERBOSE_ADDR))
+#if defined(NETWORK_VERBOSE_ROUTING)
+	if (0 != (network_verbose & NETWORK_VERBOSE_ROUTING))
 	{
 		print_ipv6_address_cache_entry(e);
 	}

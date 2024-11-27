@@ -59,7 +59,7 @@
 // https://datatracker.ietf.org/doc/html/rfc3339
 
 
-#define SYSLOG_VERBOSE
+#undef SYSLOG_VERBOSE
 
 #define SYSLOG_SPACE 0x20
 #define NILVALUE '-'

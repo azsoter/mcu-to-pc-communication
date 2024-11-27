@@ -201,14 +201,21 @@ int is_loopback_address(const ip_address_t *ip)
 		{
 			return 1;
 		}
+	}
+#if defined(NETWORK_IPV4_SUPPORTED)
+	if ((IPV4_INSIDE_IPV6_0 == ip->dwords[0]) && (IPV4_INSIDE_IPV6_1 == ip->dwords[1]) && (IPV4_INSIDE_IPV6_2 == ip->dwords[2]))
+	{
 		//PRINTF("ip = 0x%08x\r\n", ntohl(ip->dwords[3]));
 		return (0x7F000000 == (ntohl(ip->dwords[3]) & 0xFF000000)); // 127.x.x.x stored inside an IPv6 address structure.
 	}
+#endif
 	//PUTS("is_loopback_address(), zeroes NOT OK\r\n");
 	//print_ip_address(*ip, "Check");
 	return 0;
-#else
+#elif defined(NETWORK_IPV4_SUPPORTED)
 	return (0x7F000000 == (*ip & 0xFF000000));
+#else
+	return 0;
 #endif
 }
 #if defined(NETWORK_IPV6_SUPPORTED)

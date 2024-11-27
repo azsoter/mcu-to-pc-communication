@@ -62,14 +62,14 @@ extern "C" {
 
 #define NETWORK_VERBOSE_DATAGRAM	0x00200000
 #define NETWORK_VERBOSE_DHCP		0x00400000
-#define NETWORK_VERBOSE_ADDR		0x00800000
+#define NETWORK_VERBOSE_ROUTING		0x00800000
 
 #define NETWORK_VERBOSE_PPP			0x01000000
 #define NETWORK_VERBOSE_PPP_ERROR	0x02000000
 #define NETWORK_VERBOSE_PPP_LCP		0x04000000
 #define NETWORK_VERBOSE_PPP_AUTH	0x08000000
-#define NETWORK_VERBOSE_PPP_IPV4	0x40000000
 #define NETWORK_VERBOSE_PPP_IPV6	0x20000000
+#define NETWORK_VERBOSE_PPP_IPV4	0x40000000
 
 #define NETWORK_VERBOSE_ERROR		0x80000000
 
@@ -297,9 +297,10 @@ typedef struct network_interface network_interface_t;
 // --------------------------------------------------------
 struct network_packet_info
 {
-	uint8_t *buffer;
-	int16_t length;
-	int16_t payload_offset;
+	uint8_t *buffer;				// The actual address of the data packet being processed.
+	int16_t length;					// The length of the data inside the buffer.
+	int16_t payload_offset;			// The offset of the "payload" (may change depending on which layer is being processed).
+	buffer_header_t *incoming_mb;	// If the data is in a managed buffer its header MAY be passed around here, the callee may consume the buffer (to avoid copying data).
 #if defined(NETWORK_ETHERNET_SUPPORTED)
 	// MAC fields.
 	ethernet_mac_address_t peer_mac;
@@ -311,7 +312,7 @@ struct network_packet_info
 	ip_address_t our_ip;
 	uint16_t peer_port;
 	uint16_t our_port;
-	uint8_t protocol;
+	uint8_t protocol;				// TCP, UDP, ICMP, etc.
 	uint8_t is_ipv6:1;
 	uint8_t is_unicast:1;
 	uint8_t is_looped:1;

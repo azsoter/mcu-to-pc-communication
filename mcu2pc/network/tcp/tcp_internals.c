@@ -223,6 +223,15 @@ int tcp_user_initiate_connect(tcp_connection_t *con, const ip_address_t *peer_ad
 	net = network_get_suitable_interface(&(con->connection_details.our_ip), peer_address, is_ipv6);
 	OS_SYS_ASSERT(0 != net);
 
+#if defined(NETWORK_VERBOSE_ROUTING)
+	if (0 != (network_verbose & NETWORK_VERBOSE_ROUTING))
+	{
+		print_any_ip_address(peer_address,"Peer");
+		PRINTF("%s(): Interface = %s\r\n", __FUNCTION__, net->net_name);
+
+	}
+#endif
+
 	tcp_lock_connection(con);
 
 	con->connection_details.net = net;
@@ -261,7 +270,6 @@ int tcp_user_initiate_connect(tcp_connection_t *con, const ip_address_t *peer_ad
 #endif
 #if defined(NETWORK_IPV6_SUPPORTED)
 	}
-
 #endif
 
 	if (0 == res)
@@ -271,6 +279,14 @@ int tcp_user_initiate_connect(tcp_connection_t *con, const ip_address_t *peer_ad
 		if (NetIF_Ethernet == net->interface_type)
 		{
 			res = fill_in_destination_hardware_address(&(con->connection_details), ARP_RESPONSE_TIMEOUT_MS);
+
+#if defined(NETWORK_VERBOSE_ROUTING)
+			if (0 != (network_verbose & NETWORK_VERBOSE_ROUTING))
+			{
+				PRINTF("%s(): fill_in_destination_hardware_address() has returned = %d\r\n", __FUNCTION__, res);
+				print_mac_address(con->connection_details.peer_mac.bytes, "Peer");
+			}
+#endif
 		}
 #endif
 	}

@@ -226,6 +226,12 @@ int fill_in_destination_hardware_address_ipv4(network_packet_info_t *np, uint32_
 		return 0;
 	}
 
+	if (IPv4_Addr(np->peer_ip) == net->net_my_ip_addr)
+	{
+		np->peer_mac = net->net_my_hw_addr;
+		return 0;
+	}
+
 	if ((IPv4_Addr(np->our_ip) & net->net_netmask) != (destination_ip & net->net_netmask))
 	{
 		// The destination IP is not on the local network, send stuff to the gateway instead.

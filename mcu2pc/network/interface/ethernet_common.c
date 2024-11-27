@@ -186,13 +186,15 @@ void ethernet_process_incoming(network_interface_t *net, uint8_t *buffer, int le
 
 	res = ethernet_transmit_data_packet_with_retries(net, output_buffer, out_length, 1);
 
-#if defined(NETWORK_VERBOSE)
-	if ( (0 != (network_verbose & NETWORK_VERBOSE_ETHERNET)) || ((0 != res) && (0 != (network_verbose & NETWORK_VERBOSE_ERROR))) )
+	if (0 > res)
 	{
-		PRINTF("EthTransmitDataPacketWithRetries(length = %d) = %d\r\n", out_length, res);
-		print_all_low_level_headers(net, output_buffer);
-	}
+#if defined(NETWORK_VERBOSE_ERROR)
+		if (0 != (network_verbose & NETWORK_VERBOSE_ERROR))
+		{
+			PRINTF("%s(): Failed to transmit response = %d\r\n", __FUNCTION__, res);
+		}
 #endif
+	}
 }
 
 #endif // NETWORK_ETHERNET_SUPPORTED

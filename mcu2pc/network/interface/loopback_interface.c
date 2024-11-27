@@ -4,7 +4,7 @@
 *  Created on: Feb 17, 2021
 *      Author: Andras Zsoter andras.zsoter@aequorix.com
 *
-*      Copyright (c) Andras Zsoter 2021-2023.
+*      Copyright (c) Andras Zsoter 2021-2024.
 *
 * Permission is hereby granted, free of charge, to any person obtaining a copy
 * of this software and associated documentation files (the "Software"), to deal
@@ -44,20 +44,34 @@ network_interface_t LoopBackInterface;
 static OS_SYS_Queue LoopbackBuffersQueue;
 static void *loopback_buffers[NETWORK_NUMBER_OF_LOOPBACK_BUFFERS];
 
-int LoopbackProcessIncoming(buffer_header_t *mb, buffer_header_t *out_mb)
+int LoopbackProcessIncoming(buffer_header_t **incoming_mb, buffer_header_t *out_mb)
 {
 	int res;
 	int max_out_len;
+	buffer_header_t *mb;
 	network_packet_info_t np = { 0 };
 
-#if defined(DEBUG_LOOPBACK_INCOMING)
-	PRINTF("%s(%p, %p) user_tag = %u data=%p data_length=%u\r\n", __FUNCTION__, mb, out_mb, mb->user_tag, mb->data, mb->data_length);
+	if (0 == incoming_mb)
+	{
+		return -1;
+	}
+
+	mb = *incoming_mb;
+
+	if (0 == mb)
+	{
+		return -1;
+	}
+
+#if 1 ||defined(DEBUG_LOOPBACK_INCOMING)
+	PRINTF("%s(mb = %p, out_mb = %p) user_tag = %u data=%p data_length=%u\r\n", __FUNCTION__, mb, out_mb, mb->user_tag, mb->data, mb->data_length);
 	// HEXDUMP(mb->data, mb->data_length);
 #endif
 
 	np.net    = &LoopBackInterface;
 	np.buffer = mb->data;
 	np.length = mb->data_length;
+	np.incoming_mb = mb;
 	np.is_unicast = 1;
 
 	max_out_len = LoopBackInterface.net_mtu;
@@ -97,6 +111,8 @@ int LoopbackProcessIncoming(buffer_header_t *mb, buffer_header_t *out_mb)
 #if defined(DEBUG_LOOPBACK)
 	PRINTF("%s() res = %d\r\n", __FUNCTION__, res);
 #endif
+
+	*incoming_mb = np.incoming_mb;
 
 	if (0 < res)
 	{
@@ -193,11 +209,14 @@ int LoopbackReceiver(OS_SYS_Time timeout)
 	PRINTF("%s: out_mb = %p\r\n", __FUNCTION__, out_mb);
 #endif
 
-	res = LoopbackProcessIncoming(mb, out_mb);
-
 	is_ipv6 = (6 == mb->user_tag);
 
-	ReleasePooledBuffer(mb, OS_SYS_TIMEOUT_FOREVER);
+	res = LoopbackProcessIncoming(&mb, out_mb);
+
+	if (0 != mb)
+	{
+		ReleasePooledBuffer(mb, OS_SYS_TIMEOUT_FOREVER);
+	}
 
 	if (0 < res)
 	{
