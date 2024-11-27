@@ -48,6 +48,8 @@
 #include <forth_internal.h>
 #include <forth_os.h>
 
+#if defined(CONFIG_INCLUDE_FORTH_TELNET)
+
 #undef DEBUG_TELNET
 
 // https://www.ietf.org/rfc/rfc764.txt
@@ -664,7 +666,6 @@ void forth_telnet_server(void *p)
 		return;
 	}
 
-	//dont_linger(s);
 	set_linger(s, 0);
 	set_keepalive(s, 30, 15, 4);
 
@@ -682,8 +683,6 @@ void forth_telnet_server(void *p)
 			PRINTF("Accepted socket = %u\r\n", sc);
 		}
 
-		//dont_linger(sc);
-		//tweak_keepalive(sc);
 		set_linger(sc, 0);
 		set_keepalive(sc, 600, 60, 8);
 
@@ -694,3 +693,4 @@ void forth_telnet_server(void *p)
 		PRINTF("socket_close() has returned = %d\r\n", res);
 	}
 }
+#endif // CONFIG_INCLUDE_FORTH_TELNET

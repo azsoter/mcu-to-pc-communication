@@ -167,8 +167,6 @@ int set_keepalive(int sd, int idle, int interval, int count)
 	int res;
 	int tmp;
 	tmp = 1;
-	socklen_t ol = sizeof(int);
-
 
 	tmp = 1;
 	res = setsockopt(sd, SOL_SOCKET, SO_KEEPALIVE, &tmp, sizeof(int));
