@@ -285,6 +285,7 @@ static void SetConnected(DatagramHandler_t *dgh, network_packet_info_t *np)
 	dgh->ConnectionDetails = *np;
 	dgh->ConnectionDetails.buffer = 0;
 	dgh->ConnectionDetails.length = 0;
+	dgh->ConnectionDetails.incoming_mb = 0;
 
 	SetDatagramPayloadOffset(dgh, np);
 
