@@ -476,7 +476,7 @@ int mdns_add_answers(const network_interface_t *net, uint32_t flags, uint8_t *ms
 
 	if (0 != (flags & MDNS_ADD_ANSWER_SERVICES))
 	{
-		data_length = sizeof(http_tcp_local_domain);
+		data_length = sizeof(device_info_tcp_local_domain);
 		if ((length - ix) < (sizeof(services_dns_sd_udp_local_domain) + DNS_ANSWER_HEADER_SIZE + data_length))
 		{
 			return -1;
@@ -485,12 +485,12 @@ int mdns_add_answers(const network_interface_t *net, uint32_t flags, uint8_t *ms
 		memcpy(msg + ix, services_dns_sd_udp_local_domain, sizeof(services_dns_sd_udp_local_domain));
 		ix += sizeof(services_dns_sd_udp_local_domain);
 		ix += dns_append_response_header(msg + ix, DNS_RR_TYPE_PTR, DNS_QCLASS_IN, ttl, data_length);
-		http_tcp_local_first_mention = dns_calculate_compressed_pointer(ix);
-		memcpy(msg + ix, http_tcp_local_domain, sizeof(http_tcp_local_domain));
-		ix += sizeof(http_tcp_local_domain);
+		memcpy(msg + ix, device_info_tcp_local_domain, sizeof(device_info_tcp_local_domain));
+		ix += sizeof(device_info_tcp_local_domain);
 		*rcount += 1;	// Increment number of answers.
 
-		data_length = sizeof(device_info_tcp_local_domain);
+#if defined(CONFIG_INCLUDE_HTTPD)
+		data_length = sizeof(http_tcp_local_domain);
 		if ((length - ix) < (2 + DNS_ANSWER_HEADER_SIZE + data_length))
 		{
 			return -1;
@@ -498,11 +498,13 @@ int mdns_add_answers(const network_interface_t *net, uint32_t flags, uint8_t *ms
 		msg[ix++] = (uint8_t)(tmp16 >> 8);
 		msg[ix++] = (uint8_t)tmp16;
 		ix += dns_append_response_header(msg + ix, DNS_RR_TYPE_PTR, DNS_QCLASS_IN, ttl, data_length);
-		memcpy(msg + ix, device_info_tcp_local_domain, sizeof(device_info_tcp_local_domain));
-		ix += sizeof(device_info_tcp_local_domain);
+		http_tcp_local_first_mention = dns_calculate_compressed_pointer(ix);
+		memcpy(msg + ix, http_tcp_local_domain, sizeof(http_tcp_local_domain));
+		ix += sizeof(http_tcp_local_domain);
 		*rcount += 1;	// Increment number of answers.
+#endif
 	}
-
+#if defined(CONFIG_INCLUDE_HTTPD)
 	if (0 != (flags & MDNS_ADD_ANSWER_HTTP_TCP))
 	{
 		data_length =  local_hostname[0] + 1 + 2;
@@ -554,6 +556,7 @@ int mdns_add_answers(const network_interface_t *net, uint32_t flags, uint8_t *ms
 		ix += sizeof(dot_local_domain);
 		*rcount += 1;	// Increment number of answers.
 	}
+#endif
 
 #if defined(NETWORK_IPV4_SUPPORTED)
 	if ((0 != (flags & MDNS_ADD_ANSWER_A)) && NetInterface_IsIpv4Up(net))

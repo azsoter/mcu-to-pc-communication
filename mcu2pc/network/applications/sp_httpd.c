@@ -42,6 +42,8 @@
 #include <debug_reg.h>
 #include <forth_scripting.h>
 
+#if defined(CONFIG_INCLUDE_HTTPD)
+
 #define HTTPD_VERBOSE_EVICTIONS 1
 // #define HTTPD_VERBOSE_INPUT_PROCESSING
 #define HTTPD_VERBOSE_SELECT 1
@@ -1212,3 +1214,4 @@ void httpd_loop(void *p)
 		}
 	}
 }
+#endif
