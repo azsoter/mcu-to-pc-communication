@@ -29,6 +29,31 @@
 
 #if defined(NETWORK_MDNS_SUPPORT)
 
+// The mDNS support is experimental, I had no prior experience with it, but I thought some of its functions, such as being able
+// to refer to a device by name instead of IP address was useful enough that even a partial implementation was justified.
+//
+// The device should spend properly formed mDNS responses to host name resolution queries.
+// It normally sends responses as multicast, however if the source port of an incoming query is not the MDNS port it will just send the
+// response unicast the the peer's IP address and port.
+// Since it is only a simple mDNS implementation it can only send mDNS responses not 'normal' DNS responses, even though sending an mDNS
+// response unicast is technically non-compliant, but some client software seems to work well with it, so I did not feel the need
+// to complicate things and implement generating DNS (as opposed to mDNS) responses.
+//
+// The high bit in the class field that allows (but does not mandate) a unicast response is simply ignored for simplicity and the response
+// is sent multicast. This is technically still compliant, and it is simpler than managing multiple response formats.
+//
+// The host name is properly probed for, if the probing fails (another node is using the same host name) we just back off.
+// This behavior is OK for boot up / interface up time, but later on we should try to defend our name and only back off
+// if the other side refuses to do so. This has NOT been implemented.
+// If higher level code (business logic) sees that we have given up on the name it can choose another name and try probing again.
+// Since it is more of a policy decision I have left it out of the mDNS code proper, which only provides mechanism how to do things,
+// it does not make decisions regarding what to do.
+//
+// We use our host name as "service instance" name when responding to DNS-SD style queries, even though those could be different, but
+// in this simple implementation that looked like unnecessary extra stuff that needs to be managed.
+//
+// No probing is performed for service instance names, this may be non-compliant, **TODO** Look into it later.
+//
 #if !defined(NETWORK_DNS_SUPPORT)
 #error In order to have mDNS DNS support also must be turned on.
 #endif
