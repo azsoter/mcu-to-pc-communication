@@ -1,3 +1,15 @@
 # MCU to PC communication Library
  Communication Library between MCU and a PC (or multiple MCUs).
+
+ In all embedded projects I have ever worked on there came a time when there was some need to communicate with the device. It could be as simple as typing on a serial port, but some communication was always needed.
+
+ I much prefer having some sort of command line to simply pressing keys to make a selection from a menu. Among other things a proper command line is a lot easier to automate if one ever has to communicate with the device from some piece of software running on another computer or device as opposed to a human staring at the screen and pressing keys.
+
+ But that is the easy part, sometimes more complex communication is needed or binary data needs to be sent sometimes in both directions. At that point some more complex protocol is needed. In various jobs I heve implemented several schemes to communicate with a PC or to allow microcontrollers to talk to each other.
+
+ The packetized protocol included in this library is supposed to be a sort of Swiss Army Knife of that is while simple to implement can serve all sorts of different needs. It is somewhat more complex that what I have done before, but only slightly, in return ir is more organized. At the time when I started working on it I wanted to use it in some real-life project, but it has never happened, so I am just making it open source, perhaps someone can find some use for it. It was never given a fancy name, inside these documents I will just refer to it as the Packetized Communication Protocol or just Packetize Protocol for short.
+
+ The rest of the library, including the network stack in it, came from trying to define various channels that can be used to transport the packets of this protocol. Of course having TCP/IP opens up other options, such as the possibility of having a web interface, or simply using a telnet client to gain access to a command line in the device.
+
+ A fully functional Forth implementation in C is also included which can function as a command line interpreter and allows scripting (scripts running right on the target) in various situation.
  
