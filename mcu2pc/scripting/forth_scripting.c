@@ -36,7 +36,7 @@
 #include <forth_scripting.h>
 
 struct forth_runtime_context script_context[FORTH_SCRIPT_NUMBER_OF_CONTEXTS];
-static forth_cell_t search_order[FORTH_SCRIPT_NUMBER_OF_CONTEXTS][SEARCH_ORDER_SIZE];
+static forth_cell_t search_order[FORTH_SCRIPT_NUMBER_OF_CONTEXTS][FORTH_SEARCH_ORDER_SIZE];
 static forth_cell_t scripting_data_stack[FORTH_SCRIPT_NUMBER_OF_CONTEXTS][FORTH_SCRIPTING_SP_SIZE];
 static forth_cell_t scripting_return_stack[FORTH_SCRIPT_NUMBER_OF_CONTEXTS][FORTH_SCRIPTING_RP_SIZE];
 
@@ -139,7 +139,7 @@ int forth_scripting_init(unsigned int ix)
 	init_data.return_stack = scripting_return_stack[ix];
 	init_data.return_stack_cell_count = FORTH_SCRIPTING_RP_SIZE;
 	init_data.search_order = search_order[ix];
-	init_data.search_order_slots = SEARCH_ORDER_SIZE;
+	init_data.search_order_slots = FORTH_SEARCH_ORDER_SIZE;
 
     res = Forth_InitContext(ctx, &init_data);
 

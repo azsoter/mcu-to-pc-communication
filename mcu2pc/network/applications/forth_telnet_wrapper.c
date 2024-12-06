@@ -590,7 +590,7 @@ int forth_run_forth_network(int sd, unsigned int dstack_cells, unsigned int rsta
 	forth_cell_t *rp;
 	forth_cell_t *search_order;
 	forth_context_init_data_t init_data = { 0 };
-	forth_cell_t size = sizeof(struct forth_runtime_context) + sizeof(forth_cell_t) * (dstack_cells + rstack_cells + (SEARCH_ORDER_SIZE));
+	forth_cell_t size = sizeof(struct forth_runtime_context) + sizeof(forth_cell_t) * (dstack_cells + rstack_cells + (FORTH_SEARCH_ORDER_SIZE));
 #if 1
 	socket_write_blocking(sd, will_echo, sizeof(will_echo));
 	socket_write_blocking(sd, line_mode_neg, sizeof(line_mode_neg));
@@ -617,7 +617,7 @@ int forth_run_forth_network(int sd, unsigned int dstack_cells, unsigned int rsta
 	init_data.return_stack = rp;
 	init_data.return_stack_cell_count = rstack_cells;
 	init_data.search_order = search_order;
-	init_data.search_order_slots = SEARCH_ORDER_SIZE;
+	init_data.search_order_slots = FORTH_SEARCH_ORDER_SIZE;
 
     res =Forth_InitContext(rctx, &init_data);
 

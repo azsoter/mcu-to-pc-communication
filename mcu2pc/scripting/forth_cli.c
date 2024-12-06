@@ -44,14 +44,14 @@ static OS_SYS_Semaphore cliBufferLock;
 static uint8_t cli_cmd = 0;
 
 // ------------------------------------------------------
-#define SEARCH_ORDER_SIZE 32 /* Perhaps move this to some header file at one point. */
+#define FORTH_SEARCH_ORDER_SIZE 32 /* Perhaps move this to some header file at one point. */
 
 #define CLI_RS_SIZE 32
 #define CLI_DS_SIZE 64
 #define CLI_OUTPUT_BUFFER_SIZE 512
 
 struct forth_runtime_context cli_context;
-static forth_cell_t search_order[SEARCH_ORDER_SIZE];
+static forth_cell_t search_order[FORTH_SEARCH_ORDER_SIZE];
 static forth_cell_t cli_data_stack[CLI_DS_SIZE];
 static forth_cell_t cli_return_stack[CLI_RS_SIZE];
 static uint8_t uploaded_script_buffer[8096];
@@ -274,7 +274,7 @@ int forth_cli_init(void)
     init_data.return_stack = cli_return_stack;
     init_data.return_stack_cell_count = CLI_RS_SIZE;
     init_data.search_order = search_order;
-    init_data.search_order_slots = SEARCH_ORDER_SIZE;
+    init_data.search_order_slots = FORTH_SEARCH_ORDER_SIZE;
 
     // Some of these have overlapping functionality, perhaps simply later.....
 	res = Forth_InitContext(ctx, &init_data);
