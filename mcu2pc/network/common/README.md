@@ -1,4 +1,4 @@
-# Some code formint the foundation of the network implementation
+# Some code forming the foundation of the network implementation
 
 Basic network related routines, cheksum, etc.
 
