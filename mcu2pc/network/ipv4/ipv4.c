@@ -117,7 +117,7 @@ int process_icmp(network_packet_info_t *np, icmp_header_t *header, int length, u
 		}
 #endif
 
-	if ((0 == code) && (8 == type)) // Echo request. Answer it.
+	if ((0 == code) && (ICMP_TYPE_ECHO_REQUEST == type)) // Echo request. Answer it.
 	{
 #if defined(NETWORK_VERBOSE)
 	if (0 != (network_verbose & NETWORK_VERBOSE_ICMP))
@@ -134,7 +134,7 @@ int process_icmp(network_packet_info_t *np, icmp_header_t *header, int length, u
 		memcpy(output, header, length);
 		oh = (icmp_header_t *)output;
 		oh->code = 0;
-		oh->type = 0;
+		oh->type = ICMP_TYPE_ECHO_REPLY;
 		oh->checksum = 0;
 #if defined(NETWORK_SOFTWARE_ICMP_CHECKSUM)
 		if (0 == (NET_OFFLOAD_CHECKSUM_ICMPV4 & np->net->net_offload_checksum))
@@ -404,8 +404,8 @@ int process_ipv4(network_packet_info_t *np, struct ip4_header *header, int lengt
 			{
 				memcpy(output + net->net_ip4_header_size + sizeof(icmp_header_t), header, 64);
 				icmph = (icmp_header_t *)(output + net->net_ip4_header_size);
-				icmph->type = 3; // Destination unreachable.
-				icmph->code = 3; // Destination port unreachable.
+				icmph->type = ICMP_TYPE_DESTINATION_UNREACHABLE;
+				icmph->code = ICMP_CODE_DESTINATION_PORT_UNREACHABLE;
 				icmph->some_stuff = 0; // Dummy.
 				icmph->checksum = 0; // To be filled by hardware.
 				np->protocol = IP4_PROTOCOL_ICMP;
@@ -424,8 +424,8 @@ int process_ipv4(network_packet_info_t *np, struct ip4_header *header, int lengt
 			{
 				memcpy(output + net->net_ip4_header_size + sizeof(icmp_header_t), header, 64);
 				icmph = (icmp_header_t *)(output + np->net->net_ip4_header_size);
-				icmph->type = 3; // Destination unreachable.
-				icmph->code = 2; // Destination protocol unreachable.
+				icmph->type = ICMP_TYPE_DESTINATION_UNREACHABLE;
+				icmph->code = ICMP_CODE_DESTINATION_PROTOCOL_UNREACHABLE;
 				icmph->some_stuff = 0; // Dummy.
 				icmph->checksum = 0; // To be filled by hardware.
 				np->protocol = IP4_PROTOCOL_ICMP;

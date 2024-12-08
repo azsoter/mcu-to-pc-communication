@@ -45,6 +45,13 @@ extern int is_ip4_address_ours(const network_interface_t *net, ip4_address_t add
 extern int ipv4_init(void);
 extern int ipv4_init_interface(network_interface_t *net);
 
+#define ICMP_TYPE_ECHO_REQUEST 8
+#define ICMP_TYPE_ECHO_REPLY 0
+#define ICMP_TYPE_DESTINATION_UNREACHABLE 3
+
+#define ICMP_CODE_DESTINATION_PORT_UNREACHABLE 3
+#define ICMP_CODE_DESTINATION_PROTOCOL_UNREACHABLE 2
+
 #if defined(NETWORK_SOFTWARE_CHECKSUMS)
 extern uint16_t calculate_udp_checksum_ipv4(ip4_header_t *ih, udp_header_t *udp);
 
