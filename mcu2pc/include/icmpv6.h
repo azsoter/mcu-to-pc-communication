@@ -237,16 +237,6 @@ PACKED_STRUCTURE(struct icmpv6_mld_v2
 });
 typedef struct icmpv6_mld_v2 icmpv6_mld_v2_t;
 
-PACKED_STRUCTURE(struct icmpv6_echo
-{
-	uint8_t  type;
-	uint8_t  code;
-	uint16_t checksum;
-	uint16_t identifier;
-	uint16_t sequence_number;
-});
-typedef struct icmpv6_echo icmpv6_echo_t;
-
 #if defined(NETWORK_SOFTWARE_ICMP_CHECKSUM)
 extern uint16_t calculate_icmpv6_checksum(network_packet_info_t *np, icmpv6_header_t *header, int length);
 extern void set_icmpv6_checksum(network_packet_info_t *np, icmpv6_header_t *header, int length);

@@ -157,6 +157,20 @@ int NetInterface_NegotiationFinished(const network_interface_t *net)
 	return v4_done && v6_ll_done && v6_slaac_done;
 }
 
+// A higher level interface to creating Ethernet headers, etc.
+// It returns the size of the header created.
+//
+int NetInterface_AddHardwareHeaders(const network_packet_info_t *np, uint8_t *buffer, const int is_broadcast)
+{
+#if defined(NETWORK_ETHERNET_SUPPORTED)
+	if (NetIF_Ethernet == np->net->interface_type)
+	{
+		return create_ethernet_header(np->net, buffer, np->type , &(np->peer_mac), is_broadcast);
+	}
+#endif
+	return 0;
+}
+
 // Transmit a data packet over the interface.
 //
 int NetInterface_Transmit_DataPacket(const network_packet_info_t *np, uint8_t *data, uint16_t length, unsigned int retries)

@@ -171,6 +171,16 @@ PACKED_STRUCTURE(struct icmp_header
 });
 typedef struct icmp_header icmp_header_t;
 
+PACKED_STRUCTURE(struct icmp_echo
+{
+	uint8_t  type;
+	uint8_t  code;
+	uint16_t checksum;
+	uint16_t identifier;
+	uint16_t sequence_number;
+});
+typedef struct icmp_echo icmp_echo_t;
+
 // https://en.wikipedia.org/wiki/Transmission_Control_Protocol
 PACKED_STRUCTURE(struct tcp_segment_header
 {

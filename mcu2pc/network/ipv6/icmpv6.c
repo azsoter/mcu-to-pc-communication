@@ -43,6 +43,10 @@
 #include <dns.h>
 #endif
 
+#if defined(CONFIG_INCLUDE_OUTGOING_PING)
+#include <ping.h>
+#endif
+
 #if defined(NETWORK_SOFTWARE_ICMP_CHECKSUM)
 // Calculate the checksum for ICMPv6.
 uint16_t calculate_icmpv6_checksum(network_packet_info_t *np, icmpv6_header_t *header, int length)
@@ -648,7 +652,10 @@ int process_icmpv6(network_packet_info_t *np, icmpv6_header_t *header, int lengt
 
 
 			case ICMPv6_TYPE_ECHO_REPLY:
-				PRINTF("ICMPv6 Echo Reply id:%u seq no: %u\r\n", ntohs(((icmpv6_echo_t *)header)->identifier), ntohs(((icmpv6_echo_t *)header)->sequence_number));
+				PRINTF("ICMPv6 Echo Reply id:%u seq no: %u\r\n", ntohs(((icmp_echo_t *)header)->identifier), ntohs(((icmp_echo_t *)header)->sequence_number));
+#if defined(CONFIG_INCLUDE_OUTGOING_PING)
+				handle_incoming_echo_reply(np, header);
+#endif
 				return 0;
 
 			case ICMPv6_TYPE_MLD_QUERY:

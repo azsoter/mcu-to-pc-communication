@@ -57,6 +57,11 @@
 #include <dns.h>
 #endif
 
+
+#if defined(CONFIG_INCLUDE_OUTGOING_PING)
+#include <ping.h>
+#endif
+
 #if defined(NETWORK_VERBOSE)
 
 //uint32_t network_verbose = NETWORK_VERBOSE_ERROR | NETWORK_VERBOSE_IP4 | NETWORK_VERBOSE_ARP | NETWORK_VERBOSE_ETHERNET | NETWORK_VERBOSE_DHCP;
@@ -700,6 +705,11 @@ int NetworkInit(void)
 	arp_tables_init();
 #endif
 	LoopBackInterfaceInit();
+
+
+#if defined(CONFIG_INCLUDE_OUTGOING_PING)
+ping_init();
+#endif
 
 #if defined(NETWORK_DNS_SUPPORT)
 	dns_init();

@@ -262,6 +262,11 @@ int parse_ip_address(const char *str, size_t length, ip_address_t *ip)
 	res = parse_ipv4_address(str, end, dst);
 	if (0 == res)
 	{
+#if defined(NETWORK_IPV6_SUPPORTED)
+		ip_addr.dwords[0] = IPV4_INSIDE_IPV6_0;
+		ip_addr.dwords[1] = IPV4_INSIDE_IPV6_1;
+		ip_addr.dwords[2] = IPV4_INSIDE_IPV6_2;
+#endif
 		*ip = ip_addr;
 		return 0;
 	}

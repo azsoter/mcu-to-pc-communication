@@ -41,6 +41,10 @@
 #include <formatted_printing.h>
 #include <printing.h>
 
+#if defined(CONFIG_INCLUDE_OUTGOING_PING)
+#include <ping.h>
+#endif
+
 #if defined(NETWORK_VERBOSE)
 // ------------------------------------ Printing ----------------------------------------------------
 void print_arp_packet(struct etharp_header *header)
@@ -144,6 +148,12 @@ int process_icmp(network_packet_info_t *np, icmp_header_t *header, int length, u
 #endif
 		// HEXDUMP(oh, length);
 		return length;
+	}
+	else 	if ((0 == code) && (ICMP_TYPE_ECHO_REPLY == type))
+	{
+#if defined(CONFIG_INCLUDE_OUTGOING_PING)
+		handle_incoming_echo_reply(np, header);
+#endif
 	}
 	return 0;
 }

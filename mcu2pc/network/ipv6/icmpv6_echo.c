@@ -39,14 +39,14 @@
 #include <printing.h>
 
 
-uint16_t echo_request_id = 0;
-uint16_t echo_request_seq_no = 0;
+static uint16_t echo_request_id = 0;
+static uint16_t echo_request_seq_no = 0;
 
 int icmpv6_send_echo_request(network_interface_t *net, const ip_address_t *peer)
 {
 	int length, res;
 	buffer_header_t *mb;
-	icmpv6_echo_t *echo;
+	icmp_echo_t *echo;
 	network_packet_info_t npi = { 0 };
 
 	npi.net = net;
@@ -70,14 +70,14 @@ int icmpv6_send_echo_request(network_interface_t *net, const ip_address_t *peer)
 	}
 #endif
 	mb = GetPooledBuffer(OS_SYS_TIMEOUT_FOREVER);
-	echo = (icmpv6_echo_t *)(mb->buffer + net->net_hw_header_size + net->net_ip6_header_size);
+	echo = (icmp_echo_t *)(mb->buffer + net->net_hw_header_size + net->net_ip6_header_size);
 	echo->type = ICMPv6_TYPE_ECHO_REQUEST;
 	echo->code = 0;
 	echo_request_id += 1;
 	echo->identifier = htons(echo_request_id);
 	echo_request_seq_no += 1;
 	echo->sequence_number = htons(echo_request_seq_no);
-	length = sizeof(icmpv6_echo_t);
+	length = sizeof(icmp_echo_t);
 	// length += create_ip6_header(&npi, (ip6_header_t *)(mb->buffer + net->net_hw_header_size), length);
 	length += create_ip6_header_with_parameters(&npi, (ip6_header_t *)(mb->buffer + net->net_hw_header_size), length, 64);
 #if defined(NETWORK_ETHERNET_SUPPORTED)
