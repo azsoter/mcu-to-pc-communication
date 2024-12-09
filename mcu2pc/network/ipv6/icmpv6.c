@@ -652,9 +652,10 @@ int process_icmpv6(network_packet_info_t *np, icmpv6_header_t *header, int lengt
 
 
 			case ICMPv6_TYPE_ECHO_REPLY:
-				PRINTF("ICMPv6 Echo Reply id:%u seq no: %u\r\n", ntohs(((icmp_echo_t *)header)->identifier), ntohs(((icmp_echo_t *)header)->sequence_number));
 #if defined(CONFIG_INCLUDE_OUTGOING_PING)
 				handle_incoming_echo_reply(np, header);
+#else
+				PRINTF("ICMPv6 Echo Reply id:%u seq no: %u\r\n", ntohs(((icmp_echo_t *)header)->identifier), ntohs(((icmp_echo_t *)header)->sequence_number));
 #endif
 				return 0;
 

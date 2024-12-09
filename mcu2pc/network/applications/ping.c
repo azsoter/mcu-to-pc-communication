@@ -30,7 +30,7 @@
 
 
 #if defined(CONFIG_INCLUDE_OUTGOING_PING)
-
+#include <string.h>
 #include <network.h>
 #include <os_sys.h>
 #include <api_error.h>
@@ -38,6 +38,7 @@
 #include <network_routing.h>
 #include <ethernet.h>
 #include <net_interface.h>
+#include <hires_time.h>
 
 #if defined(NETWORK_IPV6_SUPPORTED)
 #include <icmpv6.h>
@@ -50,7 +51,7 @@
 struct ping_data
 {
 	ip_address_t ip;
-	uint32_t delta_t_ms;
+	uint32_t delta_t_us;
 	uint16_t seq_no;
 	int8_t busy;
 };
@@ -80,8 +81,7 @@ int32_t ping(ip_address_t *ip, uint16_t seq_no, uint32_t timeout_ms)
 	buffer_header_t *mb;
 	icmp_echo_t *echo;
 	uint16_t id = 0;
-	OS_SYS_Time t;
-	uint32_t t32;
+	uint64_t now;
 	int is_ipv6;
 	int length;
 	int res;
@@ -148,18 +148,22 @@ int32_t ping(ip_address_t *ip, uint16_t seq_no, uint32_t timeout_ms)
 	echo->identifier = htons(id);
 	pending_pings[id].ip = *ip;
 	pending_pings[id].seq_no = seq_no;
-	pending_pings[id].delta_t_ms = ~0;
+	pending_pings[id].delta_t_us = ~0;
 
 	// echo_request_seq_no += 1;
 	echo->sequence_number = htons(seq_no);
 
 	length = sizeof(icmp_echo_t);
 
+#if 0
 	t =  OS_SYS_GET_TIME_TICKS();
 	t32 = OS_SYS_TICKS_TO_MS(t);
 	*((uint32_t *)(echo + 1)) = htonl(t32);
-
-	length += sizeof(uint32_t);
+#else
+	now = HiresTime();
+	memcpy(echo + 1, &now, sizeof(now));
+#endif
+	length += sizeof(now);
 
 	echo->checksum = 0;
 
@@ -209,13 +213,13 @@ int32_t ping(ip_address_t *ip, uint16_t seq_no, uint32_t timeout_ms)
 	{
 		res = OS_SYS_GETSEMAPHORE(ping_reply_received[id], OS_SYS_MS_TO_TICKS(timeout_ms));
 		//PRINTF("ping sem returned = %d\r\n", res);
-		if ((0 > res) || ((~0) == pending_pings[id].delta_t_ms))
+		if ((0 > res) || ((~0) == pending_pings[id].delta_t_us))
 		{
 			res = API_ETIMEDOUT;
 		}
 		else
 		{
-			res = pending_pings[id].delta_t_ms;
+			res = pending_pings[id].delta_t_us;
 		}
 	}
 	else
@@ -231,24 +235,28 @@ int32_t ping(ip_address_t *ip, uint16_t seq_no, uint32_t timeout_ms)
 void handle_incoming_echo_reply(network_packet_info_t *np, icmp_header_t *icmph)
 {
 	uint16_t id;
-	OS_SYS_Time t = OS_SYS_GET_TIME_TICKS();
+	// OS_SYS_Time t = OS_SYS_GET_TIME_TICKS();
 	icmp_echo_t *echo = (icmp_echo_t *)icmph;
-	uint32_t tnow, t0;
-	PUTS("Echo Reply.\r\n");
+	uint64_t now, t0, dt;
+
 	id = ntohs(echo->identifier);
 	if (id < MAX_PENDING_PINGS)
 	{
+		now = HiresTime();
 		lock_ping();
 			if (pending_pings[id].busy && IP_EQ(np->peer_ip, pending_pings[id].ip) && (pending_pings[id].seq_no == ntohs(echo->sequence_number)))
 			{
 				// PUTS("Recording details.\r\n");
-				tnow = OS_SYS_TICKS_TO_MS(t);
-				t0 = *((uint32_t *)(echo + 1));
-				pending_pings[id].delta_t_ms = tnow - ntohl(t0);
+				memcpy(&t0, echo + 1, sizeof(t0));
+				//t0 = *((uint32_t *)(echo + 1));
+				dt = now - t0;
+				pending_pings[id].delta_t_us = (uint32_t)HiresToMicroseconds(dt);
 				OS_SYS_POSTSEMAPHORE(ping_reply_received[id]);
 			}
 		unlock_ping();
 	}
+
+	PRINTF("Echo Reply ID: %u seq_no: %u.\r\n", id, ntohs(echo->sequence_number));
 }
 
 int ping_init(void)
