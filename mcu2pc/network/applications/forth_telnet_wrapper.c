@@ -4,7 +4,7 @@
 *  Created on: Dec 2, 2020
 *      Author: Andras Zsoter andras.zsoter@aequorix.com
 *
-* Copyright (c) 2020-2023 Andras Zsoter
+* Copyright (c) 2020-2024 Andras Zsoter
 *
 * Permission is hereby granted, free of charge, to any person obtaining a copy
 * of this software and associated documentation files (the "Software"), to deal
@@ -44,6 +44,7 @@
 #include <net_utils.h>
 #include <api_error.h>
 #include <printing.h>
+#include <forth_config.h>
 #include <forth.h>
 #include <forth_internal.h>
 #include <forth_os.h>
@@ -645,6 +646,10 @@ int forth_run_forth_network(int sd, unsigned int dstack_cells, unsigned int rsta
 
 	rctx->extra.selector = FORTH_FEATURE_SELECTOR_TELNET;
 	rctx->extra.caller_context = 0;
+
+#if defined(FORTH_INCLUDE_BLOCKS)
+	rctx->block_buffers = &forth_BLK_buffers;
+#endif
 
 	cmd = ".sys quit";
     return Forth(rctx, cmd, strlen(cmd), 1);

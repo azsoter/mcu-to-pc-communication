@@ -302,6 +302,9 @@ int forth_cli_init(void)
    	//ctx->sd = -1;
    	//ctx->latest_key = -1;
 
+#if defined(FORTH_INCLUDE_BLOCKS)
+	ctx->block_buffers = &forth_BLK_buffers;
+#endif
 	return 0;
 }
 // ------------------------------------------------------------------------------------------------------

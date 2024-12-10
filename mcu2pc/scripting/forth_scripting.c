@@ -167,7 +167,9 @@ int forth_scripting_init(unsigned int ix)
 //   	ctx->ekey_to_char = &ekey_to_char;
    	//ctx->sd = -1;
    	//ctx->latest_key = -1;
-
+#if defined(FORTH_INCLUDE_BLOCKS)
+	ctx->block_buffers = &forth_BLK_buffers;
+#endif
 	return 0;
 }
 
