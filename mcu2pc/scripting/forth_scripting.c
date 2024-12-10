@@ -4,7 +4,7 @@
 *  Created on: Jan 21, 2021
 *      Author: Andras Zsoter andras.zsoter@aequorix.com
 *
-*      Copyright (c) Andras Zsoter 2020-2023.
+*      Copyright (c) Andras Zsoter 2020-2024.
 *
 * Permission is hereby granted, free of charge, to any person obtaining a copy
 * of this software and associated documentation files (the "Software"), to deal
@@ -28,9 +28,10 @@
 
 #include <string.h>
 
-#include "forth.h"
-#include "forth_internal.h"
-#include "forth_os.h"
+#include <forth_config.h>
+#include <forth.h>
+#include <forth_internal.h>
+#include <forth_os.h>
 #include <os_sys.h>
 #include <printing.h>
 #include <forth_scripting.h>
@@ -156,17 +157,9 @@ int forth_scripting_init(unsigned int ix)
    	ctx->terminal_width = 80;
    	ctx->terminal_height = 25;
    	ctx->write_string = &forth_scripting_write_str;
-//   	ctx->page = &page;
-//   	ctx->at_xy = &at_xy;
    	ctx->send_cr = &forth_scripting_send_cr;
     ctx->accept_string = &forth_scripting_accept_str;
-//   	ctx->key = &key;
-//   	ctx->key_q = &key_q;
-//   	ctx->ekey = &ekey;
-//   	ctx->ekey_q = &ekey_q;
-//   	ctx->ekey_to_char = &ekey_to_char;
-   	//ctx->sd = -1;
-   	//ctx->latest_key = -1;
+
 #if defined(FORTH_INCLUDE_BLOCKS)
 	ctx->block_buffers = &forth_BLK_buffers;
 #endif
@@ -233,6 +226,60 @@ void forth_scripting_select_script(struct forth_runtime_context *ctx, void *call
 {
 	ctx->extra.selector = FORTH_FEATURE_SELECTOR_SCRIPT;
 	ctx->extra.caller_context = caller_context;
+}
+
+// A version of the write_srt() function that prints to the default output.
+//
+int forth_scripting_write_str_default(struct forth_runtime_context *ctx, const char *str, forth_cell_t length)
+{
+	forth_cell_t i;
+
+	for (i = 0; i < length; i++)
+	{
+		PUTC(str[i]);
+	}
+	return 0;
+}
+
+// Run a script "in the background" when we don't actually need to see the output.
+// We just let it print to the default (serial) output, in case one needs to see it (for debugging or whatever).
+//
+int forth_run_script_background(const char *input, unsigned int input_length, unsigned int dstack_cells, unsigned int rstack_cells)
+{
+	forth_runtime_context_t rctx = { 0 };
+	forth_cell_t dstack[dstack_cells];
+	forth_cell_t rstack[rstack_cells];
+	forth_cell_t search_order[FORTH_SEARCH_ORDER_SIZE] = { 0 };
+	forth_context_init_data_t init_data = { 0 };
+	int res;
+
+	init_data.dictionary = (forth_dictionary_t *)forth_os_dictionary;
+	init_data.data_stack = dstack;
+	init_data.data_stack_cell_count = dstack_cells;
+	init_data.return_stack = rstack;
+	init_data.return_stack_cell_count = rstack_cells;
+	init_data.search_order = search_order;
+	init_data.search_order_slots = FORTH_SEARCH_ORDER_SIZE;
+
+    res = Forth_InitContext(&rctx, &init_data);
+
+    if (0 != res)
+    {
+    	PRINTF("forth_InitContext() has returned %d\r\n", res);
+    	return res;
+    }
+
+   	rctx.terminal_width = 80;
+   	rctx.terminal_height = 25;
+   	rctx.write_string = forth_scripting_write_str_default;
+   	rctx.send_cr = &forth_scripting_send_cr;
+    rctx.accept_string = &forth_scripting_accept_str;
+
+#if defined(FORTH_INCLUDE_BLOCKS)
+	rctx.block_buffers = &forth_BLK_buffers;
+#endif
+
+    return Forth(&rctx, input, input_length, 1);
 }
 
 char script_output_buffer[FORTH_SCRIPT_OUTPUT_BUFFER_SIZE];

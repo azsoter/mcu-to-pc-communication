@@ -586,7 +586,7 @@ int forth_run_forth_network(int sd, unsigned int dstack_cells, unsigned int rsta
 {
 	int res;
 	const char *cmd;
-	struct forth_runtime_context *rctx;
+	forth_runtime_context_t *rctx;
 	forth_cell_t *sp;
 	forth_cell_t *rp;
 	forth_cell_t *search_order;
@@ -599,7 +599,7 @@ int forth_run_forth_network(int sd, unsigned int dstack_cells, unsigned int rsta
 #endif
 
     char *ctx = alloca(size);
-    if (0 == ctx)
+    if (0 == ctx) // Most versions of alloca() can't actually return NULL, so this check may not be actually useful.
     {
     	PRINTF("ERROR: Failed to create Forth runtime context!\r\n");
     	return -1;

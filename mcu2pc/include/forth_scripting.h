@@ -25,6 +25,8 @@ extern void forth_scripting_reset_context(forth_runtime_context_t *ctx);
 extern int forth_run_script(forth_runtime_context_t *ctx,
 							const char *input, unsigned int input_length,
 							char *output, unsigned int *output_length);
+extern int forth_run_script_background(const char *input, unsigned int input_length,
+										unsigned int dstack_cells, unsigned int rstack_cells);
 
 extern int forth_scripting_emit(struct forth_runtime_context *ctx, char c);
 extern int forth_scripting_write_str(struct forth_runtime_context *ctx, const char *str, forth_cell_t length);
