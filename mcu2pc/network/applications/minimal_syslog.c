@@ -258,9 +258,8 @@ int ProcessIncomingSyslogMessage(network_packet_info_t *np, const char *message,
 	return 0;
 }
 
-int syslog_init(ip_address_t *collector_address)
+int syslog_init(void)
 {
-	syslog_collector_address = *collector_address;
 	return 0;
 }
 #endif
