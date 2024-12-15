@@ -207,7 +207,7 @@ int32_t ping(ip_address_t *ip, uint16_t seq_no, uint32_t timeout_ms)
 
 	OS_SYS_RESETSEMAPHORE(ping_reply_received[id]);
 
-	res = NetInterface_Transmit_Buffer(&np, mb,  ETHERNET_BUFFER_FULL_RETRIES);
+	res = NetInterface_Transmit_Buffer(&np, mb,  NETWORK_USE_DEFAULT_TIMEOUT);
 
 	if (0 <= res)
 	{

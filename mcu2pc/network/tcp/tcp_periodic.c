@@ -4,7 +4,7 @@
 *  Created on: Nov 16, 2020
 *      Author: Andras Zsoter andras.zsoter@aequorix.com
 *
-*      Copyright (c) Andras Zsoter 2020-2023.
+*      Copyright (c) Andras Zsoter 2020-2024.
 *
 * Permission is hereby granted, free of charge, to any person obtaining a copy
 * of this software and associated documentation files (the "Software"), to deal
@@ -38,7 +38,7 @@
 int tcp_transmit_packet(tcp_connection_t *con, uint8_t *buffer, int len)
 {
 	int res;
-	res = NetInterface_Transmit_DataPacket(&(con->connection_details), buffer, len, ETHERNET_BUFFER_FULL_RETRIES);
+	res = NetInterface_Transmit_DataPacket(&(con->connection_details), buffer, len, NETWORK_USE_DEFAULT_TIMEOUT);
 	NetStats.tcp_tx++;
 	return (0 > res) ? -1 : 0;
 }

@@ -34,6 +34,7 @@ extern void ethernet_process_incoming(network_interface_t *net, uint8_t *buffer,
 // that is not immediately obvious at the point where we are just trying to send a packet, so essentially timing out is reasonable.
 //
 extern int ethernet_transmit_data_packet_with_retries(const network_interface_t *net, uint8_t *data, uint16_t length, unsigned int retries);
+extern int Ethernet_Transmit_DataPacket(const network_interface_t *net, uint8_t *data, uint16_t length, uint32_t timeout_ms);
 
 // Transmit an Ethernet packet that sits in a managed buffer.
 // The retries parameter is as described at ethernet_transmit_data_packet_with_retries().
@@ -45,6 +46,7 @@ extern int ethernet_transmit_data_packet_with_retries(const network_interface_t 
 // From the application point of view the managed buffer is gone (released) regardless if the operation was successful.
 //
 extern int ethernet_transmit_buffer_with_retries(const network_interface_t *net, buffer_header_t *mb, unsigned int retries);
+extern int Ethernet_Transmit_Buffer(const network_interface_t *net, buffer_header_t *mb, uint32_t timeout_ms);
 
 extern int ethernet_hardware_init(network_interface_t *net);
 extern network_interface_t *ethernet_init(void);

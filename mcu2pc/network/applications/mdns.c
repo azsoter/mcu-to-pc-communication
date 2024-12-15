@@ -1169,7 +1169,7 @@ int mdns_transmit_message(network_packet_info_t *np, buffer_header_t *mb)
 	int res;
 	add_all_headers_for_udp(mb->buffer, np, mb->data_length - np->payload_offset);
 	// HEXDUMP(mb->buffer, mb->data_length);
-	res = NetInterface_Transmit_Buffer(np, mb, ETHERNET_BUFFER_FULL_RETRIES);
+	res = NetInterface_Transmit_Buffer(np, mb, NETWORK_USE_DEFAULT_TIMEOUT);
 	return res;
 }
 // ----------------------------------------------------------------------------------------------------------------------------------------

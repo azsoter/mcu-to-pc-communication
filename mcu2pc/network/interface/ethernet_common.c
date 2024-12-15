@@ -179,12 +179,15 @@ void ethernet_process_incoming(network_interface_t *net, uint8_t *buffer, int le
 	int res, out_length;
 
 	out_length = ethernet_process_packet(net, buffer, length, output_buffer, output_buffer_length);
+
 	if (0 >= out_length)
 	{
 		return;
 	}
 
-	res = ethernet_transmit_data_packet_with_retries(net, output_buffer, out_length, 1);
+	//res = Ethernet_Transmit_DataPacket(net, output_buffer, out_length, 1);
+	res = Ethernet_Transmit_DataPacket(net, output_buffer, out_length, ETHERNET_BUFFER_FULL_TIMEOUT_MS);
+
 
 	if (0 > res)
 	{

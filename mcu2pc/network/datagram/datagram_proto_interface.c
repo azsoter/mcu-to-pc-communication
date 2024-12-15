@@ -58,7 +58,7 @@ int TransmitDatagram(DatagramHandler_t *dgh, uint8_t *buffer, uint16_t length)
 	OS_SYS_ASSERT(0 != dgh);
 	NetStats.datagram_tx++;
 
-	res = NetInterface_Transmit_DataPacket(&(dgh->ConnectionDetails), buffer, length, ETHERNET_BUFFER_FULL_RETRIES);
+	res = NetInterface_Transmit_DataPacket(&(dgh->ConnectionDetails), buffer, length, NETWORK_USE_DEFAULT_TIMEOUT);
 
 	if (0 > res)
 	{
@@ -74,7 +74,7 @@ int TransmitDatagramMB(DatagramHandler_t *dgh, buffer_header_t *mb)
 	OS_SYS_ASSERT(0 != dgh);
 	NetStats.datagram_tx++;
 
-	res = NetInterface_Transmit_Buffer(&(dgh->ConnectionDetails), mb, ETHERNET_BUFFER_FULL_RETRIES);
+	res = NetInterface_Transmit_Buffer(&(dgh->ConnectionDetails), mb, NETWORK_USE_DEFAULT_TIMEOUT);
 
 	if (0 > res)
 	{

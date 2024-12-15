@@ -431,8 +431,8 @@ extern int  add_headers_to_udp_datagram(network_packet_info_t *np, buffer_header
 
 // The loopback interface for testing.
 extern void LoopBackInterfaceInit(void);
-extern int LoopbackTransmitBuffer(buffer_header_t *mb, int is_ipv6, unsigned int retries);
-extern int LoopbackTransmitData(const uint8_t *data, uint16_t length, int is_ipv6, unsigned int retries);
+extern int LoopbackTransmitBuffer(buffer_header_t *mb, int is_ipv6, uint32_t timeout_ms);
+extern int LoopbackTransmitData(const uint8_t *data, uint16_t length, int is_ipv6, uint32_t timeout_ms);
 extern int LoopbackReceiver(OS_SYS_Time timeout);
 extern void LoopbackReceiverLoop(void *p);
 

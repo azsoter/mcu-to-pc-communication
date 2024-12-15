@@ -173,7 +173,7 @@ int NetInterface_AddHardwareHeaders(const network_packet_info_t *np, uint8_t *bu
 
 // Transmit a data packet over the interface.
 //
-int NetInterface_Transmit_DataPacket(const network_packet_info_t *np, uint8_t *data, uint16_t length, unsigned int retries)
+int NetInterface_Transmit_DataPacket(const network_packet_info_t *np, uint8_t *data, uint16_t length, uint32_t timeout_ms)
 {
 	const network_interface_t *net;
 	uint16_t protocol;
@@ -184,11 +184,13 @@ int NetInterface_Transmit_DataPacket(const network_packet_info_t *np, uint8_t *d
 
 	OS_SYS_ASSERT(0 != net); // Sanity check.
 
+	timeout_ms = (NETWORK_USE_DEFAULT_TIMEOUT == timeout_ms) ? ETHERNET_BUFFER_FULL_TIMEOUT_MS : timeout_ms;
+
 	switch(net->interface_type)
 	{
 #if defined(NETWORK_ETHERNET_SUPPORTED)
 		case NetIF_Ethernet:
-			return ethernet_transmit_data_packet_with_retries(net, data, length, retries);
+			return Ethernet_Transmit_DataPacket(net, data, length, timeout_ms);
 #endif
 
 #if defined(NETWORK_PPP_SUPPORTED)
@@ -198,7 +200,7 @@ int NetInterface_Transmit_DataPacket(const network_packet_info_t *np, uint8_t *d
 #endif
 
 		case NetIF_Local:
-			return  LoopbackTransmitData(data, length, np->is_ipv6, retries);
+			return  LoopbackTransmitData(data, length, np->is_ipv6, timeout_ms);
 
 		default:
 			PRINTF("Unknown network interface type %u\r\n", net->interface_type);
@@ -211,7 +213,7 @@ int NetInterface_Transmit_DataPacket(const network_packet_info_t *np, uint8_t *d
 // Transmit a data packet in a managed buffer over the interface.
 // The buffer may be handed over entirely to the lower-level transmitter code.
 //
-int NetInterface_Transmit_Buffer(const network_packet_info_t *np, buffer_header_t *mb, unsigned int retries)
+int NetInterface_Transmit_Buffer(const network_packet_info_t *np, buffer_header_t *mb, uint32_t timeout_ms)
 {
 	const network_interface_t *net;
 	int res;
@@ -222,17 +224,19 @@ int NetInterface_Transmit_Buffer(const network_packet_info_t *np, buffer_header_
 
 	OS_SYS_ASSERT(0 != net); // Sanity check.
 
+	timeout_ms = (NETWORK_USE_DEFAULT_TIMEOUT == timeout_ms) ? ETHERNET_BUFFER_FULL_TIMEOUT_MS : timeout_ms;
+
 	switch(net->interface_type)
 	{
 #if defined(NETWORK_ETHERNET_SUPPORTED)
 		case NetIF_Ethernet:
-			return ethernet_transmit_buffer_with_retries(net, mb, retries);
+			return Ethernet_Transmit_Buffer(net, mb, timeout_ms);
 #endif
 		case NetIF_Local:
-			return LoopbackTransmitBuffer(mb, np->is_ipv6, retries);
+			return LoopbackTransmitBuffer(mb, np->is_ipv6, timeout_ms);
 
 		default:
-			res = NetInterface_Transmit_DataPacket(np, mb->data, mb->data_length, retries);
+			res = NetInterface_Transmit_DataPacket(np, mb->data, mb->data_length, timeout_ms);
 			ReleasePooledBuffer(mb, OS_SYS_TIMEOUT_FOREVER);
 			return res;
 	}

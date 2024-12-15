@@ -123,10 +123,10 @@ int LoopbackProcessIncoming(buffer_header_t **incoming_mb, buffer_header_t *out_
 }
 
 // It really just puts the buffer into the queue.
-int LoopbackTransmitBuffer(buffer_header_t *mb, int is_ipv6, unsigned int retries)
+int LoopbackTransmitBuffer(buffer_header_t *mb, int is_ipv6, uint32_t timeout_ms)
 {
 	int res;
-	OS_SYS_Time timeout = OS_SYS_MS_TO_TICKS(retries);
+	OS_SYS_Time timeout = OS_SYS_MS_TO_TICKS(timeout_ms);
 
 #if defined(DEBUG_LOOPBACK)
 	PRINTF("%s(%p, %d)  data=%p data_length=%u\r\n", __FUNCTION__, mb, is_ipv6, mb->data, mb->data_length);
@@ -156,7 +156,7 @@ int LoopbackTransmitBuffer(buffer_header_t *mb, int is_ipv6, unsigned int retrie
 }
 
 // Copy the data into a buffer and then put that into the queue.
-int LoopbackTransmitData(const uint8_t *data, uint16_t length, int is_ipv6, unsigned int retries)
+int LoopbackTransmitData(const uint8_t *data, uint16_t length, int is_ipv6, uint32_t timeout_ms)
 {
 	int res;
 	buffer_header_t *mb = GetPooledBuffer(OS_SYS_TIMEOUT_FOREVER);
@@ -175,7 +175,7 @@ int LoopbackTransmitData(const uint8_t *data, uint16_t length, int is_ipv6, unsi
 	memcpy(mb->data, data, length);
 	mb->data_length = length;
 
-	res = LoopbackTransmitBuffer(mb, is_ipv6, retries);
+	res = LoopbackTransmitBuffer(mb, is_ipv6, timeout_ms);
 
 	return res;
 }

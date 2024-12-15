@@ -161,8 +161,7 @@ int send_arp_request(network_interface_t *net, uint32_t target_ip, uint32_t sour
 #endif
 
 	net->last_arp_request_time = OS_SYS_GET_TIME_TICKS();
-	//return ethernet_transmit_data_packet_with_retries(net, buffer, sizeof(struct etharp_header) + net->net_hw_header_size, ETHERNET_BUFFER_FULL_RETRIES);
-	return ethernet_transmit_data_packet_with_retries(net, (uint8_t *)&ap, sizeof(ap), ETHERNET_BUFFER_FULL_RETRIES);
+	return Ethernet_Transmit_DataPacket(net, (uint8_t *)&ap, sizeof(ap), ETHERNET_BUFFER_FULL_TIMEOUT_MS);
 }
 // ---------------------------------------------------------------------------------------------------
 int process_arp(network_packet_info_t *np, struct etharp_header *header, int length, uint8_t *output, int output_length)

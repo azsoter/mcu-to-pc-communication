@@ -224,7 +224,7 @@ void vsyslog(int priority, const char *format, va_list ap)
 	print_all_low_level_headers(np.net, mb->buffer);
 #endif
 
-	res = NetInterface_Transmit_Buffer(&np, mb, ETHERNET_BUFFER_FULL_RETRIES);
+	res = NetInterface_Transmit_Buffer(&np, mb, NETWORK_USE_DEFAULT_TIMEOUT);
 
 	if (0 > res)
 	{

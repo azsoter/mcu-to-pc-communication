@@ -325,7 +325,7 @@ int send_dns_hostname_resolution_request(const ip_address_t *dns_ip,  uint16_t i
 	HEXDUMP(mb->data, mb->data_length);
 #endif
 
-	res = NetInterface_Transmit_Buffer(&np, mb, ETHERNET_BUFFER_FULL_RETRIES);
+	res = NetInterface_Transmit_Buffer(&np, mb, NETWORK_USE_DEFAULT_TIMEOUT);
 
 #if defined(DNS_VERBOSE)
 	if (0 > res)

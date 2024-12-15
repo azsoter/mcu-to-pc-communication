@@ -186,7 +186,7 @@ int udp_trasnmit_packet(network_packet_info_t *np, const uint8_t *buff, int len)
 	memcpy(buffer + np->payload_offset + sizeof(udp_header_t), buff, len);
 	headers_length = add_all_headers_for_udp(buffer, np, len);
 	// print_all_low_level_headers(np->net, buffer);
-	res = NetInterface_Transmit_DataPacket(np, buffer, len + headers_length, ETHERNET_BUFFER_FULL_RETRIES);
+	res = NetInterface_Transmit_DataPacket(np, buffer, len + headers_length, NETWORK_USE_DEFAULT_TIMEOUT);
 	release_tl_transmit_buffer(buffer);
 	return (0 == res) ? (len + headers_length) : -1;
 }

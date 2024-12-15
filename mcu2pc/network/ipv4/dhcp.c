@@ -349,7 +349,7 @@ int dhcp_send_discover(network_interface_t *net, buffer_header_t *mb)
 #endif
 
 	mb->data_length = len;
-	return ethernet_transmit_data_packet_with_retries(net, mb->data, len, ETHERNET_BUFFER_FULL_RETRIES);
+	return Ethernet_Transmit_DataPacket(net, mb->data, len, ETHERNET_BUFFER_FULL_TIMEOUT_MS);
 }
 
 int dhcp_send_request(network_interface_t *net, buffer_header_t *mb, dhcp_info_t *info, uint32_t xid)
@@ -369,7 +369,7 @@ int dhcp_send_request(network_interface_t *net, buffer_header_t *mb, dhcp_info_t
 
 	//return EthTransmitDataPacket(net, dhcp_msg_buffer, sizeof(dhcp_msg_buffer));
 	mb->data_length = len;
-	return ethernet_transmit_data_packet_with_retries(net, mb->data, len, ETHERNET_BUFFER_FULL_RETRIES);
+	return Ethernet_Transmit_DataPacket(net, mb->data, len, ETHERNET_BUFFER_FULL_TIMEOUT_MS);
 }
 
 int dhcp_send_decline(network_interface_t *net, buffer_header_t *mb, dhcp_info_t *info, uint32_t xid)
@@ -408,13 +408,13 @@ int dhcp_send_decline(network_interface_t *net, buffer_header_t *mb, dhcp_info_t
 #endif
 
 	mb->data_length = len;
-	return ethernet_transmit_data_packet_with_retries(net, mb->data, len, ETHERNET_BUFFER_FULL_RETRIES);
+	return Ethernet_Transmit_DataPacket(net, mb->data, len, ETHERNET_BUFFER_FULL_TIMEOUT_MS);
 }
 
 int dhcp_resend_last(network_interface_t *net, buffer_header_t *mb)
 {
 	//return EthTransmitDataPacket(net, dhcp_msg_buffer, sizeof(dhcp_msg_buffer));
-	return ethernet_transmit_data_packet_with_retries(net, mb->data, mb->data_length, ETHERNET_BUFFER_FULL_RETRIES);
+	return Ethernet_Transmit_DataPacket(net, mb->data, mb->data_length, ETHERNET_BUFFER_FULL_TIMEOUT_MS);
 }
 // ========================================= Incoming Stuff =========================================================================
 void dhcp_parse_options(const uint8_t *options, int length, dhcp_info_t *info, uint8_t *message_type)

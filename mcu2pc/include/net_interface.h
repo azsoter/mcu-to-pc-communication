@@ -34,8 +34,8 @@ extern "C" {
 
 #include <network.h>
 
-extern int NetInterface_Transmit_DataPacket(const network_packet_info_t *np, uint8_t *data, uint16_t length, unsigned int retries);
-extern int NetInterface_Transmit_Buffer(const network_packet_info_t *np, buffer_header_t *mb, unsigned int retries);
+extern int NetInterface_Transmit_DataPacket(const network_packet_info_t *np, uint8_t *data, uint16_t length, uint32_t timeout_ms);
+extern int NetInterface_Transmit_Buffer(const network_packet_info_t *np, buffer_header_t *mb, uint32_t timeout_ms);
 
 extern int NetInterface_IsUp(const network_interface_t *net);
 extern int NetInterface_NegotiationFinished(const network_interface_t *net);
