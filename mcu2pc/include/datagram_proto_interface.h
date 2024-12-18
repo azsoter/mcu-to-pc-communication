@@ -17,6 +17,7 @@ extern void SetDatagramPayloadOffset(DatagramHandler_t *dgh, network_packet_info
 extern int FillConnectionDetailsForDatagramProtocol(network_packet_info_t *details, network_interface_t *net, ip_address_t peer_ip, int use_ipv6);
 extern int TransmitDatagram(DatagramHandler_t *dgh, uint8_t *buffer, uint16_t length);
 extern int TransmitDatagramMB(DatagramHandler_t *dgh, buffer_header_t *mb);
+extern uint32_t DatagramGetUnacknowledgedWindowSize(network_interface_t *net);
 
 // The assumption is that this counts in milliseconds.
 extern uint32_t DatagramTimeStampTime(void);

@@ -206,6 +206,7 @@ static int ProcessConnectOptions(DatagramHandler_t *dgh, const uint8_t *buffer, 
 	uint32_t peer_max_data = 0xFFFFFFFF;
 	uint16_t peer_min_payload = 0;
 	uint16_t peer_max_payload = dgh->MaxTxPayload;
+	uint32_t peer_window_size = 1;
 
 	if (0 >= length)	// It is OK if there are no options.
 	{
@@ -231,6 +232,11 @@ static int ProcessConnectOptions(DatagramHandler_t *dgh, const uint8_t *buffer, 
 				PRINTF("Datagram_Connection_Option_MaxDataSize: %u\r\n", peer_max_data);
 				break;
 
+			case Datagram_Connection_Option_WindowSize:
+				peer_window_size = (((uint32_t)ntohs(op->option_value[0])) << 16) + ntohs(op->option_value[1]);
+				PRINTF("Datagram_Connection_Option_WindowSize: %u\r\n", peer_window_size);
+				break;
+
 			default:
 				break;
 		}
@@ -244,6 +250,8 @@ static int ProcessConnectOptions(DatagramHandler_t *dgh, const uint8_t *buffer, 
 //		return -1;
 //	}
 
+	dgh->tx_window = (0 == peer_window_size) ? 1 : peer_window_size;
+
 	if (peer_max_payload < dgh->MaxTxPayload)
 	{
 		dgh->MaxTxPayload = peer_max_payload;
@@ -256,7 +264,8 @@ static int ProcessConnectOptions(DatagramHandler_t *dgh, const uint8_t *buffer, 
 	}
 
 	dgh->SegmentSize = dgh->MaxTxPayload;
-	PRINTF("%s(): MaxRxPayload = %u, MaxTxPayload = %u, SegmentSize = %u\r\n", __FUNCTION__, dgh->MaxRxPayload, dgh->MaxTxPayload, dgh->SegmentSize);
+	PRINTF("%s(): MaxRxPayload = %u, MaxTxPayload = %u, SegmentSize = %u tx_window = %u\r\n",
+			__FUNCTION__, dgh->MaxRxPayload, dgh->MaxTxPayload, dgh->SegmentSize, dgh->tx_window);
 
 	return 0;
 }
@@ -783,6 +792,7 @@ int ProcessDataGram(DatagramHandler_t *dgh, network_packet_info_t *np, datagram_
 				}
 				DatagramProcessTimeStampBE(&(dgh->Rttm), dh->time_stamp);
 				DataGramSignalAck(dgh, 1, transactionID, offs);
+				OS_SYS_POSTSEMAPHORE(dgh->SegmentAckEvent);
 			}
 			break;
 
@@ -1057,6 +1067,7 @@ static int datagram_AddConnectOptions(DatagramHandler_t *dgh, network_packet_inf
 	uint16_t len;
 	uint8_t *buffer = (uint8_t *)(dh + 1);
 	datagram_connect_option_t *op;
+	uint32_t rx_window_size;
 	uint16_t tmp;
 
 	op = (datagram_connect_option_t *)buffer;
@@ -1077,6 +1088,16 @@ static int datagram_AddConnectOptions(DatagramHandler_t *dgh, network_packet_inf
 	tmp = (uint16_t)(0xFFFF & (BIG_TEST_BUFFER_SIZE >> 16));
 	op->option_value[0] = htons(tmp);
 	tmp = (uint16_t)(0xFFFF & BIG_TEST_BUFFER_SIZE);
+	op->option_value[1] = htons(tmp);
+	buffer += 6;
+
+	op = (datagram_connect_option_t *)buffer;
+	op->len = 2;
+	op->option_type = Datagram_Connection_Option_WindowSize;
+	rx_window_size = DatagramGetUnacknowledgedWindowSize(dgh->ConnectionDetails.net);
+	tmp = (uint16_t)(0xFFFF & (rx_window_size >> 16));
+	op->option_value[0] = htons(tmp);
+	tmp = (uint16_t)(0xFFFF & rx_window_size);
 	op->option_value[1] = htons(tmp);
 	buffer += 6;
 
@@ -1328,6 +1349,7 @@ int DatagramInit(void)
 	ResetDatagramHandlerState(dgh);
 	dgh->Connected = false;
 	OS_SYS_CREATESEMAPHORE(dgh->AckHappened, 0);
+	OS_SYS_CREATESEMAPHORE(dgh->SegmentAckEvent, 0);
 	dgh->PhDev = 0;
 	SetEchoReplyDelay(dgh, 0);
 	dgh->usGapMax = 200;

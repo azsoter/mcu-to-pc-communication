@@ -160,3 +160,9 @@ int FillConnectionDetailsForDatagramProtocol(network_packet_info_t *details, net
 	(void)res; // To pacify the compiler.
 	return 0;
 }
+
+uint32_t DatagramGetUnacknowledgedWindowSize(network_interface_t *net)
+{
+	uint32_t ws = NetInterface_LowLevelPacketBufferCount(net);
+	return (0 == ws) ? 1 : ws;
+}

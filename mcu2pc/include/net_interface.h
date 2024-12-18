@@ -54,6 +54,8 @@ extern int NetInterface_HasIpv6SlaacAddress(const network_interface_t *net);
 extern network_interface_t *NetworkInterfaces[];
 extern int NetInterface_IndexOf(const network_interface_t *net);
 
+extern uint32_t NetInterface_LowLevelPacketBufferCount(const network_interface_t *net);
+
 #ifdef __cplusplus
 }
 #endif

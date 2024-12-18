@@ -29,6 +29,8 @@
 #include <network.h>
 #if defined(NETWORK_ETHERNET_SUPPORTED)
 #include <ethernet.h>
+#include <os_sys.h>
+#include <managed_buffers.h>
 #include <printing.h>
 
 #if defined(NETWORK_VERBOSE)
@@ -58,6 +60,37 @@ int create_ethernet_header(const network_interface_t *net, void *header, uint16_
 
 	return sizeof(ethernet_header_t);
 }
+
+#if defined(CONFIG_ETHERNET_TRANSMITTER_THREAD)
+OS_SYS_Queue ethernet_xmit_queue;
+DATA_ALIGN4(void *ethernet_xmit_queue_buffers[ETHERNET_XMIT_QUEUE_LENGTH]);
+
+int ethernet_enqueue_user_xmit_buffer(const network_interface_t *net, buffer_header_t *mb, uint32_t timeout_ms)
+{
+	return EnqueueBuffer(&ethernet_xmit_queue, mb, OS_SYS_MS_TO_TICKS(timeout_ms));
+}
+
+void ethernet_transmitter_thread(void *p)
+{
+	buffer_header_t *mb;
+	int res;
+	OS_SYS_CREATE_QUEUE(ethernet_xmit_queue, ethernet_xmit_queue_buffers, ETHERNET_XMIT_QUEUE_LENGTH);
+
+	while (1)
+	{
+		//OS_SYS_DELAY(20);
+		mb = DequeueBuffer(&ethernet_xmit_queue, OS_SYS_TIMEOUT_FOREVER);
+		if (0 != mb) // This really should be always true.
+		{
+			res = ethernet_transmit_buffer((network_interface_t *)p, mb, ETHERNET_BUFFER_FULL_TIMEOUT_MS);
+			if (0 > res)
+			{
+				PRINTF("%s() res = %d\r\n", res);
+			}
+		}
+	}
+}
+#endif
 // ------------------------------------ Higher level / device independent Ethernet functions -----------------------------------------
 
 int ethernet_process_packet(network_interface_t *net, uint8_t *buffer, int length, uint8_t *output_buffer, int output_buffer_length)
@@ -174,6 +207,43 @@ int ethernet_process_packet(network_interface_t *net, uint8_t *buffer, int lengt
 	return out_length;
 }
 
+#if defined(CONFIG_ETHERNET_TRANSMITTER_THREAD)
+void ethernet_process_incoming(network_interface_t *net, uint8_t *buffer, int length, uint8_t *output_buffer, int output_buffer_length)
+{
+	buffer_header_t *mb;
+	int res, out_length;
+
+	mb = GetPooledBuffer(OS_SYS_TIMEOUT_FOREVER);
+	if (0 == mb)
+	{
+		return;
+	}
+
+	out_length = ethernet_process_packet(net, buffer, length, mb->buffer, mb->full_length);
+
+	if (0 >= out_length)
+	{
+		ReleasePooledBuffer(mb, OS_SYS_TIMEOUT_FOREVER);
+		return;
+	}
+
+	mb->data = mb->buffer;
+	mb->data_length = out_length;
+
+	res = Ethernet_Transmit_Buffer(net, mb, ETHERNET_BUFFER_FULL_TIMEOUT_MS);
+
+
+	if (0 > res)
+	{
+#if defined(NETWORK_VERBOSE_ERROR)
+		if (0 != (network_verbose & NETWORK_VERBOSE_ERROR))
+		{
+			PRINTF("%s(): Failed to transmit response = %d\r\n", __FUNCTION__, res);
+		}
+#endif
+	}
+}
+#else
 void ethernet_process_incoming(network_interface_t *net, uint8_t *buffer, int length, uint8_t *output_buffer, int output_buffer_length)
 {
 	int res, out_length;
@@ -199,5 +269,7 @@ void ethernet_process_incoming(network_interface_t *net, uint8_t *buffer, int le
 #endif
 	}
 }
+
+#endif
 
 #endif // NETWORK_ETHERNET_SUPPORTED

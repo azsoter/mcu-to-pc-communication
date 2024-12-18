@@ -1,11 +1,30 @@
 /*
- * datagram_proto.h
- *
- *  Created on: Oct 12, 2020
- *      Author: Andras Zsoter andras.zsoter@aequorix.com
- *
- *      Copyright (c) Andras Zsoter 2020-2024. All rights reserved.
- */
+* datagram_proto.h
+*
+*  Created on: Oct 12, 2020
+*      Author: Andras Zsoter andras.zsoter@aequorix.com
+*
+*      Copyright (c) Andras Zsoter 2020-2024.
+*
+* Permission is hereby granted, free of charge, to any person obtaining a copy
+* of this software and associated documentation files (the "Software"), to deal
+* in the Software without restriction, including without limitation the rights
+* to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+* copies of the Software, and to permit persons to whom the Software is
+* furnished to do so, subject to the following conditions:
+*
+* The above copyright notice and this permission notice shall be included in
+* all copies or substantial portions of the Software.
+*
+* THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+* IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+* FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+* AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+* LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+* OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
+* THE SOFTWARE.
+*
+*/
 
 #ifndef DATAGRAM_PROTO_H_
 #define DATAGRAM_PROTO_H_
@@ -65,6 +84,7 @@ typedef enum datagram_type datagram_type_t;
 #define Datagram_Connection_Option_MinSegmentSize		0x01	// The smallest segment size the sender can use while transmitting segmented data.
 #define Datagram_Connection_Option_MaxPayloadSize		0x02	// The maximum payload size the sender can receive.
 #define Datagram_Connection_Option_MaxDataSize			0x03  	// The maximum packet size the sender can receive.
+#define Datagram_Connection_Option_WindowSize			0x04	// The number of unacknowledged packets that may be buffered by the peer.
 
 PACKED_STRUCTURE(struct datagram_header
 {

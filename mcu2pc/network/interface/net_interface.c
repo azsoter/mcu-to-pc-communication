@@ -243,3 +243,23 @@ int NetInterface_Transmit_Buffer(const network_packet_info_t *np, buffer_header_
 
 	return -1;
 }
+
+uint32_t NetInterface_LowLevelPacketBufferCount(const network_interface_t *net)
+{
+	if (0 != net)
+	{
+		switch(net->interface_type)
+		{
+#if defined(NETWORK_ETHERNET_SUPPORTED)
+			case NetIF_Ethernet:
+				return ethernet_rx_buffer_count(net);
+#endif
+			case NetIF_Local:
+				return NETWORK_NUMBER_OF_LOOPBACK_BUFFERS;
+
+			default:
+				return 1;
+		}
+	}
+	return 0;
+}

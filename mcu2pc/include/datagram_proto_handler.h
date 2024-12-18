@@ -50,6 +50,7 @@ struct DatagramHandler
 	  uint32_t SegmentedXmitID;				// Transaction ID for segmented blob being transmitted.
 	  uint32_t SegmentedRecvID;				// Transaction ID for the segmented blob being received.
 	  OS_SYS_Semaphore AckHappened;			// This semaphore is posted when an ACK/NACK packed corresponding to the current transaction is received.
+	  OS_SYS_Semaphore SegmentAckEvent;		// A segment Ack has come in.
 	  uint32_t AckTransactionId;			// The transaction ID we expect to see in an ACK/NACK packet.
 	  uint32_t AckOffset;					// The offset we expect to see in an ACK/NACK packet.
 	  bool     LastAckIsNack;				// True if the last acknowledgment was a NACK.
@@ -73,6 +74,9 @@ struct DatagramHandler
 	  // ---------------------------------------------------------------------------
 	  uint32_t usGap;						// Gap between packet for transmitting multi-datagram (segmented) blob (in microseconds).
 	  uint32_t usGapMax;					// The maximum value of usGap (microseconds).
+	  // ---------------------------------------------------------------------------
+	  // uint32_t rx_window;					// Receive (our) window size measured in datagram packets.
+	  uint32_t tx_window;					// Transmit (the peer's) window size measured in datagram packets.
 	  uint32_t tx_offset0;					// The offset of the first data segment in the AckMap.
 	  uint8_t  recv_map_index;				// Index into the recv map;
 	  int8_t AckedMap[(sizeof(big_test_buffer) / DATAGRAM_PROTO_MIN_TX_PAYLOAD_SIZE) + 1]; // Map of ACKs received during a segmented blob transmission.

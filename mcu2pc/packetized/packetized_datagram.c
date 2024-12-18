@@ -240,6 +240,319 @@ static int CheckAllAck(DatagramHandler_t *dgh, uint32_t length)
 // The Segmented start datagram wraps the packet header in its payload.
 // The packet payload follows (segments).
 // If the packetized protocol requires a CRC it is send as the payload of the Segmented end datagram.
+int SendWrappedSegmented_multipass_with_window(DatagramHandler_t *dgh, uint16_t tag, const PacketHeader_t *ph, const uint8_t *payLoad, uint32_t packet_length)
+{
+	int res;
+	uint32_t crc;
+	uint8_t crc_bytes[4];
+	uint32_t i, retry;
+	uint32_t offset;
+	uint16_t segment_length;
+	uint8_t *dg;
+#if defined(DEBUG_PASS_TIMING)
+	uint64_t ht_first = 0;
+#endif
+	OS_SYS_Time last_xmit_time;
+    uint32_t segment_count = 0;
+    uint32_t retry_count = 0;
+//    uint32_t good_segments;
+//	uint32_t newGap = 0;
+    PacketHeader_t header;
+#if defined(DATAGRAM_TRACK_RETRANSMITS)
+	datagram_header_t *dh;
+#endif
+	buffer_header_t *mb;
+	uint16_t len;
+	uint32_t sent;
+
+//	uint32_t iteration_cycle_time = 0;
+//	uint64_t iteration_start_time, packet_time_0, packet_time_sum;
+//	uint32_t packet_time_avg = 0;
+
+	uint64_t packet_time_0;
+
+	uint32_t seg0, ack0, seg_outstanding, acks;
+
+#if defined(VISUALIZE_SEGMENT_TRANSMISSIONS)
+	int indicator_ix = 0;
+#endif
+
+	mb = GetPooledBuffer(OS_SYS_TIMEOUT_FOREVER);
+
+	if (0 == mb)
+	{
+		return DATAGRAM_ERROR_RESOURCE_ALLOCATION;
+	}
+
+	dg = mb->buffer;
+
+	memset(dgh->AckedMap,0, sizeof(dgh->AckedMap));
+	dgh->tx_offset0 = sizeof(PacketHeader_t);
+	dgh->SegmentedXmitID = ++(dgh->TransmitterTransactionID); // Generate the transaction ID for the segmented transaction.
+	// Create the segmented start datagram.
+	// Offset is set to the length of the size of the entire packet including header, payload and CRC.
+	// Send the packet header in the payload of the 'start' datagram.
+	header = *ph;
+	header.payloadLength = host_to_little_endian32(header.payloadLength);
+	len = WrapDataSegment(dgh, Datagram_SegmentedStart, dg, tag, packet_length, (uint8_t *)&header, sizeof(PacketHeader_t));
+	res = DeliverDatagram(dgh, dg, len, dgh->SegmentedXmitID, packet_length, DEFAULT_DATAGRAM_DELIVERY_RETRIES);
+	ReleasePooledBuffer(mb, OS_SYS_TIMEOUT_FOREVER);
+
+	if (0 > res)
+	{
+		dgh->TransmittingSegmented = false;
+		return res;
+	}
+
+	for (retry = 0; retry < DEFAULT_DATAGRAM_DELIVERY_RETRIES; retry++)
+	{
+
+	    seg0 = segment_count + retry_count;
+	    ack0 = dgh->segment_ack_count;
+
+		offset = sizeof(PacketHeader_t);
+		sent = 0;
+
+		// Wrap the payload in datagrams and send them over.
+		for (i = 0; i < ph->payloadLength; i += dgh->SegmentSize)
+		{
+			if (!dgh->Connected)
+			{
+				dgh->TransmittingSegmented = false;
+				return -1;
+			}
+
+			segment_length = dgh->SegmentSize;
+
+			if ((i + segment_length) > ph->payloadLength)
+			{
+				segment_length = ph->payloadLength - i;
+			}
+
+			if (0 == dgh->AckedMap[i / dgh->SegmentSize])
+			{
+#if defined(VISUALIZE_SEGMENT_TRANSMISSIONS)
+				PUTC(indicator[indicator_ix]);
+#endif
+#if defined(DEBUG_SEGMENT_TIMING)
+				ht_last = HiresTime();
+#endif
+
+				packet_time_0 = HiresTime();
+
+				mb = GetPooledBuffer(OS_SYS_TIMEOUT_FOREVER);
+
+				if (0 == mb)
+				{
+						return DATAGRAM_ERROR_RESOURCE_ALLOCATION;
+				}
+
+				dg = mb->buffer;
+
+				len = WrapDataSegment(dgh, Datagram_Segment, dg, tag, offset, payLoad + i, segment_length);
+
+
+#if defined(DATAGRAM_TRACK_RETRANSMITS)
+				dh = (datagram_header_t *)(dg + dgh->ConnectionDetails.payload_offset);
+				dh->retransmit_count = (255 >= retry) ? ((uint8_t)retry) : 255;
+#endif
+				AddLowerLevelHeadersToDatagram(dgh, dg, segment_length + sizeof(datagram_header_t));
+
+				if (0 == retry)
+				{
+				    segment_count += 1;
+				}
+				else
+				{
+				    retry_count += 1;
+				}
+// ----------------------------------------------------------------------------------
+				OS_SYS_RESETSEMAPHORE(dgh->SegmentAckEvent);
+                seg_outstanding = ((segment_count + retry_count) - seg0);
+                acks = dgh->segment_ack_count - ack0;
+                seg_outstanding = (seg_outstanding > acks) ? (seg_outstanding - acks) : 0;
+                if (seg_outstanding > dgh->tx_window)
+                {
+                	res = OS_SYS_GETSEMAPHORE(dgh->SegmentAckEvent, OS_SYS_MS_TO_TICKS(dgh->Rttm.rto)); // ???????????????????????
+                	if (OS_SYS_RESULT_OK != res)
+                	{
+                        ack0 = dgh->segment_ack_count;
+                        seg0 = segment_count + retry_count;
+                    }
+                }
+// ----------------------------------------------------------------------------------
+
+				mb->data = mb->buffer;
+				mb->data_length = len;
+				res = TransmitDatagramMB(dgh, mb);
+
+//                packet_time_sum += (HiresTime() - packet_time_0);
+
+
+#if defined(DEBUG_PASS_TIMING)
+				if (0 == sent)
+				{
+					ht_first = HiresTime();
+				}
+#endif
+#if defined(DEBUG_SEGMENT_TIMING)
+				ht_diff = HiresTime() - ht_last;
+				PRINTF("Segment time = %u.%04u\r\n", HIRES_TIME_INT(ht_diff), (uint32_t)((10000 * HIRES_TIME_FRAC(ht_diff)) >> 32));
+#endif
+				//ht_last = HiresTime();
+				last_xmit_time = OS_SYS_GET_TIME_TICKS();
+				sent += 1;
+
+				DatagramMicrosecondDelay(dgh->usGap);
+
+				if (0 > res)
+				{
+					dgh->TransmittingSegmented = false;
+					return res;
+				}
+			}
+
+			offset += segment_length;
+		}
+		// ----------------------------------------------
+#if 0
+		// Do the same thing as we do in the console application to adjust the gap.
+		if (0 == retry)
+		{
+			iteration_cycle_time = (uint32_t)HiresToMicroseconds(HiresTime() - iteration_start_time);
+			packet_time_avg = (uint32_t)(HiresToMicroseconds(packet_time_sum) / segment_count);
+		}
+		else if (1 == retry)
+		{
+			good_segments = segment_count - retry_count;
+			if (0 == good_segments)
+			{
+			    good_segments = 1;
+			}
+
+			newGap = 0;
+			if (0 == retry_count)
+			{
+				if (0 != dgh->usGap)
+				{
+					newGap = (199 * dgh->usGap) / 200;
+
+					if (newGap == dgh->usGap)
+					{
+						newGap -= 1;
+					}
+
+					dgh->usGap = newGap;
+				}
+			}
+			else
+			{
+				newGap = iteration_cycle_time / good_segments;
+				newGap = (newGap > packet_time_avg) ? newGap - packet_time_avg : 0;
+			}
+			// PRINTF("%s() iteration_cyc_time = %u, packet_time_avg = %u, segment_count = %u, retry_count = %u,  newGap = %u\r\n", __FUNCTION__, iteration_cycle_time, packet_time_avg, segment_count, retry_count, newGap);
+			//dgh->usGap = newGap;
+		}
+#endif
+		// ----------------------------------------------
+
+		if (0 == sent)
+		{
+			break;
+		}
+#if defined(DEBUG_PASS_TIMING)
+		ht_diff = HiresTime() - ht_first;
+		PRINTF("Loop Time = %u.%03u\r\n", HIRES_TIME_INT(ht_diff), (uint32_t)((1000 * HIRES_TIME_FRAC(ht_diff)) >> 32));
+#endif
+
+
+		if (0 != sent)
+		{
+			while (0 != CheckAllAck(dgh, ph->payloadLength))
+			{
+				//PRINTF("RTO = %u\r\n", dgh->Rttm.rto);
+				if ((OS_SYS_GET_TIME_TICKS() - last_xmit_time) > OS_SYS_MS_TO_TICKS(dgh->Rttm.rto))
+				{
+					break;
+				}
+				OS_SYS_DELAY(1);
+			}
+		}
+#if defined(VISUALIZE_SEGMENT_TRANSMISSIONS)
+		indicator_ix = 0x03 & (indicator_ix + 1);
+#endif
+	}
+
+#if defined(VISUALIZE_SEGMENT_TRANSMISSIONS)
+	PUTS("\r\n");
+#endif
+
+	if (0 != sent)
+	{
+		res = CheckAllAck(dgh, ph->payloadLength);
+		if (0 != res)
+		{
+			return res;
+		}
+	}
+
+	mb = GetPooledBuffer(OS_SYS_TIMEOUT_FOREVER);
+
+	if (0 == mb)
+	{
+		return DATAGRAM_ERROR_RESOURCE_ALLOCATION;
+	}
+
+	dg = mb->buffer;
+
+	// If the packet requires a CRC calculate it and send it in the payload of the SegmentedEnd datagram.
+	if (0 != (ph->packetInfo & PACKET_INFO_USE_CRC))
+	{
+		crc = calculate_crc(payLoad, ph->payloadLength);
+		// Make sure CRC is always stored little endian.
+		crc_bytes[0] = (uint8_t)(0xFF & crc);
+		crc_bytes[1] = (uint8_t)(0xFF & (crc >> 8));
+		crc_bytes[2] = (uint8_t)(0xFF & (crc >> 16));
+		crc_bytes[3] = (uint8_t)(0xFF & (crc >> 24));
+
+		len = WrapDataSegment(dgh, Datagram_SegmentedEnd, dg, tag, offset, crc_bytes, 4);
+	}
+	else
+	{
+		len = WrapDataSegment(dgh, Datagram_SegmentedEnd, dg, tag, offset, 0, 0);
+	}
+
+	res = DeliverDatagram(dgh, dg, len, dgh->SegmentedXmitID, offset, DEFAULT_DATAGRAM_DELIVERY_RETRIES);
+	dgh->TransmittingSegmented = false;
+
+	ReleasePooledBuffer(mb, OS_SYS_TIMEOUT_FOREVER);
+
+	PRINTF("segment_count = %u retry_count = %u usGap = %u\r\n", segment_count, retry_count, dgh->usGap);
+
+	dgh->segment_count = segment_count;
+	dgh->retry_count = retry_count;
+
+	// DatagramAdjustGap(dgh, segment_count, retry_count);
+
+	if (0 > res)
+	{
+		return res;
+	}
+#if 0
+	if ((0 == dgh->segment_acks_reported) || ((segment_count + retry_count) > dgh->segment_acks_reported))
+	{
+		dgh->usGap = newGap;
+	}
+#endif
+	return 0;
+}
+// -----------------------------
+
+// -----------------------------------
+// Wrap a communication packet into multiple datagrams and send them over the wire.
+// The Segmented start datagram wraps the packet header in its payload.
+// The packet payload follows (segments).
+// If the packetized protocol requires a CRC it is send as the payload of the Segmented end datagram.
 int SendWrappedSegmented_multipass(DatagramHandler_t *dgh, uint16_t tag, const PacketHeader_t *ph, const uint8_t *payLoad, uint32_t packet_length)
 {
 	int res;
@@ -545,7 +858,9 @@ int SendWrappedPacket(DatagramHandler_t *dgh, const PacketHeader_t *ph, const ui
 	else
 	{
 #if 1
-		return SendWrappedSegmented_multipass(dgh, tag, ph, payLoad, total_length);
+		// return SendWrappedSegmented_multipass(dgh, tag, ph, payLoad, total_length);
+
+		return SendWrappedSegmented_multipass_with_window(dgh, tag, ph, payLoad, total_length);
 #else
 		return SendWrappedSegmented_singlepass(dgh, tag, ph, payLoad, total_length);
 #endif
