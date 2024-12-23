@@ -63,7 +63,7 @@ int LoopbackProcessIncoming(buffer_header_t **incoming_mb, buffer_header_t *out_
 		return -1;
 	}
 
-#if 1 ||defined(DEBUG_LOOPBACK_INCOMING)
+#if defined(DEBUG_LOOPBACK_INCOMING)
 	PRINTF("%s(mb = %p, out_mb = %p) user_tag = %u data=%p data_length=%u\r\n", __FUNCTION__, mb, out_mb, mb->user_tag, mb->data, mb->data_length);
 	// HEXDUMP(mb->data, mb->data_length);
 #endif

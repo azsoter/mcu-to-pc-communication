@@ -249,14 +249,9 @@ int SendWrappedSegmented_multipass_with_window(DatagramHandler_t *dgh, uint16_t 
 	uint32_t offset;
 	uint16_t segment_length;
 	uint8_t *dg;
-#if defined(DEBUG_PASS_TIMING)
-	uint64_t ht_first = 0;
-#endif
 	OS_SYS_Time last_xmit_time;
     uint32_t segment_count = 0;
     uint32_t retry_count = 0;
-//    uint32_t good_segments;
-//	uint32_t newGap = 0;
     PacketHeader_t header;
 #if defined(DATAGRAM_TRACK_RETRANSMITS)
 	datagram_header_t *dh;
@@ -264,18 +259,10 @@ int SendWrappedSegmented_multipass_with_window(DatagramHandler_t *dgh, uint16_t 
 	buffer_header_t *mb;
 	uint16_t len;
 	uint32_t sent;
-
-//	uint32_t iteration_cycle_time = 0;
-//	uint64_t iteration_start_time, packet_time_0, packet_time_sum;
-//	uint32_t packet_time_avg = 0;
-
-	uint64_t packet_time_0;
-
+	uint64_t time_0, dt;
 	uint32_t seg0, ack0, seg_outstanding, acks;
 
-#if defined(VISUALIZE_SEGMENT_TRANSMISSIONS)
-	int indicator_ix = 0;
-#endif
+	time_0 = HiresTime();
 
 	mb = GetPooledBuffer(OS_SYS_TIMEOUT_FOREVER);
 
@@ -331,15 +318,6 @@ int SendWrappedSegmented_multipass_with_window(DatagramHandler_t *dgh, uint16_t 
 
 			if (0 == dgh->AckedMap[i / dgh->SegmentSize])
 			{
-#if defined(VISUALIZE_SEGMENT_TRANSMISSIONS)
-				PUTC(indicator[indicator_ix]);
-#endif
-#if defined(DEBUG_SEGMENT_TIMING)
-				ht_last = HiresTime();
-#endif
-
-				packet_time_0 = HiresTime();
-
 				mb = GetPooledBuffer(OS_SYS_TIMEOUT_FOREVER);
 
 				if (0 == mb)
@@ -350,7 +328,6 @@ int SendWrappedSegmented_multipass_with_window(DatagramHandler_t *dgh, uint16_t 
 				dg = mb->buffer;
 
 				len = WrapDataSegment(dgh, Datagram_Segment, dg, tag, offset, payLoad + i, segment_length);
-
 
 #if defined(DATAGRAM_TRACK_RETRANSMITS)
 				dh = (datagram_header_t *)(dg + dgh->ConnectionDetails.payload_offset);
@@ -381,25 +358,10 @@ int SendWrappedSegmented_multipass_with_window(DatagramHandler_t *dgh, uint16_t 
                     }
                 }
 // ----------------------------------------------------------------------------------
-
 				mb->data = mb->buffer;
 				mb->data_length = len;
 				res = TransmitDatagramMB(dgh, mb);
 
-//                packet_time_sum += (HiresTime() - packet_time_0);
-
-
-#if defined(DEBUG_PASS_TIMING)
-				if (0 == sent)
-				{
-					ht_first = HiresTime();
-				}
-#endif
-#if defined(DEBUG_SEGMENT_TIMING)
-				ht_diff = HiresTime() - ht_last;
-				PRINTF("Segment time = %u.%04u\r\n", HIRES_TIME_INT(ht_diff), (uint32_t)((10000 * HIRES_TIME_FRAC(ht_diff)) >> 32));
-#endif
-				//ht_last = HiresTime();
 				last_xmit_time = OS_SYS_GET_TIME_TICKS();
 				sent += 1;
 
@@ -415,56 +377,10 @@ int SendWrappedSegmented_multipass_with_window(DatagramHandler_t *dgh, uint16_t 
 			offset += segment_length;
 		}
 		// ----------------------------------------------
-#if 0
-		// Do the same thing as we do in the console application to adjust the gap.
-		if (0 == retry)
-		{
-			iteration_cycle_time = (uint32_t)HiresToMicroseconds(HiresTime() - iteration_start_time);
-			packet_time_avg = (uint32_t)(HiresToMicroseconds(packet_time_sum) / segment_count);
-		}
-		else if (1 == retry)
-		{
-			good_segments = segment_count - retry_count;
-			if (0 == good_segments)
-			{
-			    good_segments = 1;
-			}
-
-			newGap = 0;
-			if (0 == retry_count)
-			{
-				if (0 != dgh->usGap)
-				{
-					newGap = (199 * dgh->usGap) / 200;
-
-					if (newGap == dgh->usGap)
-					{
-						newGap -= 1;
-					}
-
-					dgh->usGap = newGap;
-				}
-			}
-			else
-			{
-				newGap = iteration_cycle_time / good_segments;
-				newGap = (newGap > packet_time_avg) ? newGap - packet_time_avg : 0;
-			}
-			// PRINTF("%s() iteration_cyc_time = %u, packet_time_avg = %u, segment_count = %u, retry_count = %u,  newGap = %u\r\n", __FUNCTION__, iteration_cycle_time, packet_time_avg, segment_count, retry_count, newGap);
-			//dgh->usGap = newGap;
-		}
-#endif
-		// ----------------------------------------------
-
 		if (0 == sent)
 		{
 			break;
 		}
-#if defined(DEBUG_PASS_TIMING)
-		ht_diff = HiresTime() - ht_first;
-		PRINTF("Loop Time = %u.%03u\r\n", HIRES_TIME_INT(ht_diff), (uint32_t)((1000 * HIRES_TIME_FRAC(ht_diff)) >> 32));
-#endif
-
 
 		if (0 != sent)
 		{
@@ -478,14 +394,8 @@ int SendWrappedSegmented_multipass_with_window(DatagramHandler_t *dgh, uint16_t 
 				OS_SYS_DELAY(1);
 			}
 		}
-#if defined(VISUALIZE_SEGMENT_TRANSMISSIONS)
-		indicator_ix = 0x03 & (indicator_ix + 1);
-#endif
-	}
 
-#if defined(VISUALIZE_SEGMENT_TRANSMISSIONS)
-	PUTS("\r\n");
-#endif
+	}
 
 	if (0 != sent)
 	{
@@ -527,26 +437,20 @@ int SendWrappedSegmented_multipass_with_window(DatagramHandler_t *dgh, uint16_t 
 
 	ReleasePooledBuffer(mb, OS_SYS_TIMEOUT_FOREVER);
 
-	PRINTF("segment_count = %u retry_count = %u usGap = %u\r\n", segment_count, retry_count, dgh->usGap);
-
+	dt = HiresTime() - time_0;
+	//PRINTF("segment_count = %u retry_count = %u \r\n", segment_count, retry_count);
+	//PRINTF("delta_T = %u.%03u ms\r\n", HIRES_TIME_INT(dt), (uint32_t)((1000 * HIRES_TIME_FRAC(dt)) >> 32));
+	dgh->dt_tx = dt;
 	dgh->segment_count = segment_count;
 	dgh->retry_count = retry_count;
-
-	// DatagramAdjustGap(dgh, segment_count, retry_count);
 
 	if (0 > res)
 	{
 		return res;
 	}
-#if 0
-	if ((0 == dgh->segment_acks_reported) || ((segment_count + retry_count) > dgh->segment_acks_reported))
-	{
-		dgh->usGap = newGap;
-	}
-#endif
+
 	return 0;
 }
-// -----------------------------
 
 // -----------------------------------
 // Wrap a communication packet into multiple datagrams and send them over the wire.

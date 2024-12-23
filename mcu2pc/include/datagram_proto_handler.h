@@ -71,6 +71,9 @@ struct DatagramHandler
 	  uint32_t segment_nak_count;			// Number of segment NAKs seen.
 	  uint32_t segment_acks_sent;			// Number of segment ACKS sent.
 	  uint32_t segment_acks_reported;		// Number of segment ACKs reported by the peer.
+	  uint64_t rx_start_time;				// For timing receive operations.
+	  uint64_t dt_rx;						// For timing receive operations.
+	  uint64_t dt_tx;						// For timing transmit operations.
 	  // ---------------------------------------------------------------------------
 	  uint32_t usGap;						// Gap between packet for transmitting multi-datagram (segmented) blob (in microseconds).
 	  uint32_t usGapMax;					// The maximum value of usGap (microseconds).

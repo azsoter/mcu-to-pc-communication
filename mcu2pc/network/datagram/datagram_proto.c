@@ -540,13 +540,12 @@ int ProcessDataGram(DatagramHandler_t *dgh, network_packet_info_t *np, datagram_
             {
                  // Acknowledge the packet and copy its contents to the user buffer.
                  ackType = Datagram_SegmentACK;
-			        dgh->segment_acks_sent++;
+			     dgh->segment_acks_sent++;
+
                  if (0 < payloadLength)
                  {
                 	 DgRecordReceived(dgh, offs, payloadLength);
-
                 	 memcpy(dgh->SegmentedMB->data + offs, payload, payloadLength);
-
                  }
             }
             else
@@ -616,6 +615,7 @@ int ProcessDataGram(DatagramHandler_t *dgh, network_packet_info_t *np, datagram_
             }
             else
             {
+            	dgh->rx_start_time = HiresTime();
             	dgh->SegmentedRecvID = transactionID;
             	dgh->ReceivingSegmented = true;
             	ackType = Datagram_SegmentedStartACK;
@@ -680,6 +680,11 @@ int ProcessDataGram(DatagramHandler_t *dgh, network_packet_info_t *np, datagram_
 #endif
 
                 	dgh->SegmentedMB->data_length = offs + payloadLength;
+
+                	dgh->dt_rx = HiresTime() - dgh->rx_start_time;
+#if 0
+                	PRINTF("dt_rx = %u.%03u ms\r\n", HIRES_TIME_INT(dgh->dt_rx), (uint32_t)((1000 * HIRES_TIME_FRAC(dgh->dt_rx)) >> 32));
+#endif
                 	if (0 == Datagram_DispatchReceivedBuffer(dgh, ntohs(dh->tag), dgh->SegmentedMB))
                 	{
                 		dgh->SegmentedMB = 0;
