@@ -111,7 +111,7 @@ int create_tcp_segment_header(const network_packet_info_t *np, tcp_segment_heade
 	oh->acknowledgement_number = htonl(ack);
 	oh->window_size = htons(win);
 	oh->flags = htons(out_flags);
-	oh->checksum = 0; // Will be filled by HW.
+	oh->checksum = 0; // Will be filled by HW, or by software later.
 	oh->urgent_pointer = 0;
 #if defined(NETWORK_VERBOSE_TCP_TRAFFIC)
 	if (0 != (network_verbose & NETWORK_VERBOSE_TCP_TRAFFIC))

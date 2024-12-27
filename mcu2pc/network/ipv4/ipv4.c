@@ -173,7 +173,10 @@ int create_ip4_header(const network_packet_info_t *np, struct ip4_header *oh, ui
 	oh->destination_ip = htonl(IPv4_Addr(np->peer_ip));
 	oh->source_ip = htonl(IPv4_Addr(np->our_ip));
 #if defined(NETWORK_SOFTWARE_CHECKSUMS)
-	oh->header_checksum = in_checksum((uint8_t *)oh, sizeof(ip4_header_t));
+	if (0 == (NET_OFFLOAD_CHECKSUM_IPV4 & np->net->net_offload_checksum))
+	{
+		oh->header_checksum = in_checksum((uint8_t *)oh, sizeof(ip4_header_t));
+	}
 #endif
 	return sizeof(ip4_header_t);
 }
@@ -417,7 +420,7 @@ int process_ipv4(network_packet_info_t *np, struct ip4_header *header, int lengt
 				icmph->type = ICMP_TYPE_DESTINATION_UNREACHABLE;
 				icmph->code = ICMP_CODE_DESTINATION_PORT_UNREACHABLE;
 				icmph->some_stuff = 0; // Dummy.
-				icmph->checksum = 0; // To be filled by hardware.
+				icmph->checksum = 0; // To be filled by hardware, or by software below.
 				np->protocol = IP4_PROTOCOL_ICMP;
 				res = sizeof(icmp_header_t) + 64;
 #if defined(NETWORK_SOFTWARE_ICMP_CHECKSUM)

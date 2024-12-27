@@ -266,7 +266,7 @@ int create_udp_header(const network_packet_info_t *np, struct udp_header *oh, ui
 	oh->source_port = htons(np->our_port);
 	oh->destination_port = htons(np->peer_port);
 	oh->length = htons(length);
-	oh->checksum = 0; // Will be filled by hardware.
+	oh->checksum = 0; // Will be filled by hardware, or by software later.
 	return sizeof(udp_header_t);
 }
 // ------------------------------------------------------------------------------------------
