@@ -229,7 +229,7 @@ typedef struct ipv6_router_information ipv6_router_information_t;
 #endif
 
 #define NET_OFFLOAD_CHECKSUM_IPV4		0x01
-// #define NET_OFFLOAD_CHECKSUM_IPV6		0x02 /* This does not actually exist. */
+// #define NET_OFFLOAD_CHECKSUM_IPV6	0x02 /* This does not actually exist. */
 #define NET_OFFLOAD_CHECKSUM_ICMPV4		0x04
 #define NET_OFFLOAD_CHECKSUM_ICMPV6		0x08
 #define NET_OFFLOAD_CHECKSUM_UDP_IPV4	0x10

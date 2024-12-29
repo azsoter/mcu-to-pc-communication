@@ -169,7 +169,7 @@ int create_ip4_header(const network_packet_info_t *np, struct ip4_header *oh, ui
 	oh->flags = htons(IP4_FLAGS_DONT_FRAGMENT);
 	oh->ttl = 128;
 	oh->protocol = np->protocol;
-	oh->header_checksum = 0; // Will be filled by HW.
+	oh->header_checksum = 0; // Will be filled by HW or by software later.
 	oh->destination_ip = htonl(IPv4_Addr(np->peer_ip));
 	oh->source_ip = htonl(IPv4_Addr(np->our_ip));
 #if defined(NETWORK_SOFTWARE_CHECKSUMS)
@@ -466,7 +466,7 @@ int process_ipv4(network_packet_info_t *np, struct ip4_header *header, int lengt
 		switch(np->protocol)
 		{
 			case IP_PROTOCOL_UDP:
-				if (0 == (NET_OFFLOAD_CHECKSUM_TCP_IPV4 & net->net_offload_checksum))
+				if (0 == (NET_OFFLOAD_CHECKSUM_UDP_IPV4 & net->net_offload_checksum))
 				{
 					((udp_header_t *)(output + net->net_ip4_header_size))->checksum =
 						calculate_udp_checksum_ipv4((ip4_header_t *)output, (udp_header_t *)(output + net->net_ip4_header_size));
