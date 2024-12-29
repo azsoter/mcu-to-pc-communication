@@ -365,8 +365,6 @@ int SendWrappedSegmented_multipass_with_window(DatagramHandler_t *dgh, uint16_t 
 				last_xmit_time = OS_SYS_GET_TIME_TICKS();
 				sent += 1;
 
-				DatagramMicrosecondDelay(dgh->usGap);
-
 				if (0 > res)
 				{
 					dgh->TransmittingSegmented = false;
@@ -391,10 +389,9 @@ int SendWrappedSegmented_multipass_with_window(DatagramHandler_t *dgh, uint16_t 
 				{
 					break;
 				}
-				OS_SYS_DELAY(1);
+				OS_SYS_GETSEMAPHORE(dgh->SegmentAckEvent, OS_SYS_MS_TO_TICKS(dgh->Rttm.rto));
 			}
 		}
-
 	}
 
 	if (0 != sent)

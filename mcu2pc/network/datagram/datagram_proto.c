@@ -545,7 +545,7 @@ int ProcessDataGram(DatagramHandler_t *dgh, network_packet_info_t *np, datagram_
                  if (0 < payloadLength)
                  {
                 	 DgRecordReceived(dgh, offs, payloadLength);
-                	 memcpy(dgh->SegmentedMB->data + offs, payload, payloadLength);
+                	 MEMCPY(dgh->SegmentedMB->data + offs, payload, payloadLength);
                  }
             }
             else
