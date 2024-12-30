@@ -533,7 +533,9 @@ int ProcessDataGram(DatagramHandler_t *dgh, network_packet_info_t *np, datagram_
 #endif
             if (transactionID != dgh->SegmentedRecvID)
             {
-            	return -1; // Wrong transaction.
+            	// Wrong Transaction.
+        		CreateDatagramHeaderBE((datagram_header_t *)output, Datagram_SegmentNACK, dh->tag, dh->offset, dh->transaction_id, dh->time_stamp);
+        		return sizeof(datagram_header_t);
             }
 
             if (dgh->ReceivingSegmented && (0 != dgh->SegmentedMB) && ((offs + payloadLength) <= dgh->SegmentedLength))
@@ -646,7 +648,9 @@ int ProcessDataGram(DatagramHandler_t *dgh, network_packet_info_t *np, datagram_
 #endif
             if (transactionID != dgh->SegmentedRecvID)
             {
-            	return -1; // Wrong transaction.
+            	// Wrong Transaction.
+        		CreateDatagramHeaderBE((datagram_header_t *)output, Datagram_SegmentedEndNACK, dh->tag, dh->offset, dh->transaction_id, dh->time_stamp);
+        		return sizeof(datagram_header_t);
             }
 
             if ((offs + payloadLength) > dgh->SegmentedLength)
