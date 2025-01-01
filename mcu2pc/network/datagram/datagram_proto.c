@@ -4,7 +4,7 @@
 *  Created on: Oct 12, 2020
 *      Author: Andras Zsoter andras.zsoter@aequorix.com
 *
-*      Copyright (c) Andras Zsoter 2020-2024.
+*      Copyright (c) Andras Zsoter 2020-2025.
 *
 * Permission is hereby granted, free of charge, to any person obtaining a copy
 * of this software and associated documentation files (the "Software"), to deal
@@ -799,6 +799,7 @@ int ProcessDataGram(DatagramHandler_t *dgh, network_packet_info_t *np, datagram_
 					dgh->AckedMap[ix] = 1;
 					dgh->segment_ack_count++;
 				}
+				dgh->tx_lastack_time = DatagramTimeStampTime();
 				DatagramProcessTimeStampBE(&(dgh->Rttm), dh->time_stamp);
 				DataGramSignalAck(dgh, 1, transactionID, offs);
 				OS_SYS_POSTSEMAPHORE(dgh->SegmentAckEvent);
@@ -808,6 +809,7 @@ int ProcessDataGram(DatagramHandler_t *dgh, network_packet_info_t *np, datagram_
 		case Datagram_SegmentNACK:
 			if (transactionID == dgh->SegmentedXmitID)
 			{
+				dgh->tx_lastack_time = DatagramTimeStampTime();
 				dgh->TransmittingSegmented = false;
 				DataGramSignalAck(dgh, 0, transactionID, offs);
 				dgh->segment_nak_count++;
@@ -817,6 +819,7 @@ int ProcessDataGram(DatagramHandler_t *dgh, network_packet_info_t *np, datagram_
 		case Datagram_SegmentedStartACK:
 			if (transactionID == dgh->SegmentedXmitID)
 			{
+				dgh->tx_lastack_time = DatagramTimeStampTime();
 				dgh->TransmittingSegmented = true;
 				DatagramProcessTimeStampBE(&(dgh->Rttm), dh->time_stamp);
 				DataGramSignalAck(dgh, 1, transactionID, offs);
@@ -826,6 +829,7 @@ int ProcessDataGram(DatagramHandler_t *dgh, network_packet_info_t *np, datagram_
 		case Datagram_SegmentedStartNACK:
 			if (transactionID == dgh->SegmentedXmitID)
 			{
+					dgh->tx_lastack_time = DatagramTimeStampTime();
 					dgh->TransmittingSegmented = false;
 					DataGramSignalAck(dgh, 0, transactionID, offs);
 			}
@@ -834,6 +838,7 @@ int ProcessDataGram(DatagramHandler_t *dgh, network_packet_info_t *np, datagram_
 		case Datagram_SegmentedEndACK:
 			if (transactionID == dgh->SegmentedXmitID)
 			{
+					dgh->tx_lastack_time = DatagramTimeStampTime();
 					dgh->TransmittingSegmented = false;
 					DatagramProcessTimeStampBE(&(dgh->Rttm), dh->time_stamp);
 					if (payloadLength >= 4)
@@ -851,6 +856,7 @@ int ProcessDataGram(DatagramHandler_t *dgh, network_packet_info_t *np, datagram_
 		case Datagram_SegmentedEndNACK:
 			if (transactionID == dgh->SegmentedXmitID)
 			{
+					dgh->tx_lastack_time = DatagramTimeStampTime();
 					dgh->TransmittingSegmented = false;
 					DataGramSignalAck(dgh, 0, transactionID, offs);
 			}
@@ -859,6 +865,7 @@ int ProcessDataGram(DatagramHandler_t *dgh, network_packet_info_t *np, datagram_
 		case Datagram_FullPacketACK:
 			if (transactionID == dgh->TransmitterTransactionID)
 			{
+				dgh->tx_lastack_time = DatagramTimeStampTime();
 				DatagramProcessTimeStampBE(&(dgh->Rttm), dh->time_stamp);
 				DataGramSignalAck(dgh, 1, transactionID, offs);
 			}
@@ -867,6 +874,7 @@ int ProcessDataGram(DatagramHandler_t *dgh, network_packet_info_t *np, datagram_
 		case Datagram_FullPacketNACK:
 			if (transactionID == dgh->TransmitterTransactionID)
 			{
+				dgh->tx_lastack_time = DatagramTimeStampTime();
 				DataGramSignalAck(dgh, 0, transactionID, offs);
 			}
 			break;
@@ -1265,7 +1273,12 @@ int DeliverDatagram(DatagramHandler_t *dgh, uint8_t *dg, uint16_t length, uint32
 	return DATAGRAM_ERROR_ACK_TIMEOUT;
 }
 
-
+//------------------------------------
+int Datagram_Check_TX_Inactivity_Timeout(DatagramHandler_t *dgh)
+{
+	uint32_t now = DatagramTimeStampTime();
+	return (now - dgh->tx_lastack_time) > dgh->tx_inactivity_timeout;
+}
 //------------------------------------
 // Busy wait to produce a gap between sending out packets.
 void DatagramMicrosecondDelay(uint32_t us_dly)
@@ -1367,6 +1380,7 @@ int DatagramInit(void)
 	dgh->MaxTxPayload = dgh->MaxRxPayload;
 	dgh->SegmentSize = DATAGRAM_PROTO_DEFAULT_DATAGRAM_PAYLOAD_SIZE;
 	dgh->segment_acks_sent = 0;
+	dgh->tx_inactivity_timeout = 30000; // Milliseconds for now.
 	// network_verbose |= NETWORK_VERBOSE_DATAGRAM;
 	return 0;
 }

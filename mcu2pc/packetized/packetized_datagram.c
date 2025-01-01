@@ -4,7 +4,7 @@
 *  Created on: Oct 17, 2020
 *      Author: Andras Zsoter andras.zsoter@aequorix.com
 *
-*      Copyright (c) Andras Zsoter 2020-2023.
+*      Copyright (c) Andras Zsoter 2020-2025.
 *
 * Permission is hereby granted, free of charge, to any person obtaining a copy
 * of this software and associated documentation files (the "Software"), to deal
@@ -390,6 +390,12 @@ int SendWrappedSegmented_multipass_with_window(DatagramHandler_t *dgh, uint16_t 
 					break;
 				}
 				OS_SYS_GETSEMAPHORE(dgh->SegmentAckEvent, OS_SYS_MS_TO_TICKS(dgh->Rttm.rto));
+
+				if (Datagram_Check_TX_Inactivity_Timeout(dgh))
+				{
+					// The peer is not responding, so bail out.
+					break;
+				}
 			}
 		}
 	}

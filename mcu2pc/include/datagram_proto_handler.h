@@ -1,10 +1,30 @@
 /*
- * datagram_proto_handler.h
- *
- *  Created on: Dec. 16, 2022
- *      Author: Andras Zsoter andras.zsoter@aequorix.com
- *      Copyright (c) Andras Zsoter 2020-2024. All rights reserved.
- */
+* datagram_proto_handler.h
+*
+*  Created on: Dec. 16, 2022
+*      Author: Andras Zsoter andras.zsoter@aequorix.com
+*      Copyright (c) Andras Zsoter 2022-2025.
+*
+* Permission is hereby granted, free of charge, to any person obtaining a copy
+* of this software and associated documentation files (the "Software"), to deal
+* in the Software without restriction, including without limitation the rights
+* to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+* copies of the Software, and to permit persons to whom the Software is
+* furnished to do so, subject to the following conditions:
+*
+* The above copyright notice and this permission notice shall be included in
+* all copies or substantial portions of the Software.
+*
+* THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+* IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+* FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+* AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+* LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+* OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
+* THE SOFTWARE.
+*
+*/
+
 
 #ifndef DATAGRAM_PROTO_HANDLER_H_
 #define DATAGRAM_PROTO_HANDLER_H_
@@ -74,6 +94,9 @@ struct DatagramHandler
 	  uint64_t rx_start_time;				// For timing receive operations.
 	  uint64_t dt_rx;						// For timing receive operations.
 	  uint64_t dt_tx;						// For timing transmit operations.
+	  // ---------------------------------------------------------------------------
+	  uint32_t tx_inactivity_timeout;		// Measured in the same units as the time stamps.
+	  uint32_t tx_lastack_time;				// When was the last ack received during a multi-segment transfer.
 	  // ---------------------------------------------------------------------------
 	  uint32_t usGap;						// Gap between packet for transmitting multi-datagram (segmented) blob (in microseconds).
 	  uint32_t usGapMax;					// The maximum value of usGap (microseconds).

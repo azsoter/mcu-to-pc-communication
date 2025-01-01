@@ -4,7 +4,7 @@
 *  Created on: Oct 12, 2020
 *      Author: Andras Zsoter andras.zsoter@aequorix.com
 *
-*      Copyright (c) Andras Zsoter 2020-2024.
+*      Copyright (c) Andras Zsoter 2020-2025.
 *
 * Permission is hereby granted, free of charge, to any person obtaining a copy
 * of this software and associated documentation files (the "Software"), to deal
@@ -126,6 +126,7 @@ extern int SendDisconnectRequestDatagram(DatagramHandler_t *dgh);
 
 extern int ProcessDataGram(DatagramHandler_t *dgh, network_packet_info_t *np, datagram_header_t *dh, int length, uint8_t *output, int output_length);
 extern void ResetDatagramHandlerState(DatagramHandler_t *dgh);
+extern int Datagram_Check_TX_Inactivity_Timeout(DatagramHandler_t *dgh);
 extern int DatagramInit(void);
 
 #ifdef __cplusplus
