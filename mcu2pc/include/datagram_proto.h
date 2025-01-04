@@ -39,6 +39,10 @@ extern "C" {
 // over anything that can send not too small chunks of data.
 
 #include <stdint.h>
+#include <mcu2pc_config.h>
+
+#if defined(CONFIG_USE_DATAGRAM_BASED_TRANSPORT)
+
 #include <network.h>
 
 #define DATAGRAM_TRACK_RETRANSMITS
@@ -128,6 +132,8 @@ extern int ProcessDataGram(DatagramHandler_t *dgh, network_packet_info_t *np, da
 extern void ResetDatagramHandlerState(DatagramHandler_t *dgh);
 extern int Datagram_Check_TX_Inactivity_Timeout(DatagramHandler_t *dgh);
 extern int DatagramInit(void);
+
+#endif // CONFIG_USE_DATAGRAM_BASED_TRANSPORT
 
 #ifdef __cplusplus
 }

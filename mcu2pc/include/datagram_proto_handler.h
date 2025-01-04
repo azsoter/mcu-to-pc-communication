@@ -25,7 +25,6 @@
 *
 */
 
-
 #ifndef DATAGRAM_PROTO_HANDLER_H_
 #define DATAGRAM_PROTO_HANDLER_H_
 #ifdef __cplusplus
@@ -35,6 +34,9 @@ extern "C" {
 #include <stdbool.h>
 #include <stdint.h>
 #include <datagram_proto.h>
+
+#if defined(CONFIG_USE_DATAGRAM_BASED_TRANSPORT)
+
 #include <os_sys.h>
 
 
@@ -110,6 +112,8 @@ struct DatagramHandler
 };
 
 extern int RegisterDataConsumer(DatagramHandler_t *dgh, packetized_datagram_handler_dev_t *dev);
+
+#endif // CONFIG_USE_DATAGRAM_BASED_TRANSPORT
 
 #ifdef __cplusplus
 }

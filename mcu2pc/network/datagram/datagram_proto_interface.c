@@ -4,7 +4,7 @@
 *  Created on: Dec. 16, 2022
 *      Author: Andras Zsoter andras.zsoter@aequorix.com
 *
-*      Copyright (c) Andras Zsoter 2022-2024.
+*      Copyright (c) Andras Zsoter 2022-2025.
 *
 * Permission is hereby granted, free of charge, to any person obtaining a copy
 * of this software and associated documentation files (the "Software"), to deal
@@ -26,9 +26,12 @@
 *
 */
 
+#include <datagram_proto.h>
+
+#if defined(CONFIG_USE_DATAGRAM_BASED_TRANSPORT)
+
 #include <network.h>
 #include <ethernet.h>
-#include <datagram_proto.h>
 #include <printing.h>
 #include <stdbool.h>
 #include <string.h>
@@ -166,3 +169,4 @@ uint32_t DatagramGetUnacknowledgedWindowSize(network_interface_t *net)
 	uint32_t ws = NetInterface_LowLevelPacketBufferCount(net);
 	return (0 == ws) ? 1 : ws;
 }
+#endif // CONFIG_USE_DATAGRAM_BASED_TRANSPORT

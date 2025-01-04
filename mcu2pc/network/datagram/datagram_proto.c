@@ -36,6 +36,9 @@
 // would run into problems).
 
 #include <datagram_proto.h>
+
+#if defined(CONFIG_USE_DATAGRAM_BASED_TRANSPORT)
+
 #include <printing.h>
 #include <string.h>
 #include <managed_buffers.h>
@@ -1384,3 +1387,4 @@ int DatagramInit(void)
 	// network_verbose |= NETWORK_VERBOSE_DATAGRAM;
 	return 0;
 }
+#endif // CONFIG_USE_DATAGRAM_BASED_TRANSPORT

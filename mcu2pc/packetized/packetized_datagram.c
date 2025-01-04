@@ -28,6 +28,11 @@
 
 #include <stdint.h>
 #include <string.h>
+
+#include <datagram_proto.h>
+
+#if defined(CONFIG_USE_DATAGRAM_BASED_TRANSPORT)
+
 #include <os_sys.h>
 #include <printing.h>
 #include <packetized.h>
@@ -35,7 +40,6 @@
 #include <calculate_crc.h>
 #include <managed_buffers.h>
 #include <hires_time.h>
-#include <datagram_proto.h>
 #include <datagram_proto_interface.h>
 #include <datagram_proto_handler.h>
 #include <datagram_proto_internal.h>
@@ -1031,3 +1035,5 @@ int packetized_datagram_InitConnection(PacketizedProtoHandler_t *pph, packetized
 	pph->ioctl = packetized_datagram_ioctl;
 	return 0;
 }
+
+#endif // CONFIG_USE_DATAGRAM_BASED_TRANSPORT
