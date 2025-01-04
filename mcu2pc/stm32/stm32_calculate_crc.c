@@ -4,7 +4,7 @@
 *  Created on: Sep 20, 2020
 *      Author: Andras Zsoter andras.zsoter@aequorix.com
 *
-*      Copyright (c) Andras Zsoter 2020-2023.
+*      Copyright (c) Andras Zsoter 2020-2025.
 *
 * Permission is hereby granted, free of charge, to any person obtaining a copy
 * of this software and associated documentation files (the "Software"), to deal
@@ -39,8 +39,8 @@ uint32_t calculate_crc(const void *buffer, int byte_count)
 {
 	uint32_t crc;
 	OS_SYS_GETSEMAPHORE(crcLock, OS_SYS_TIMEOUT_FOREVER);
-		// Here we override the const qualifier because the HAL function call expects its parameter with 'const'.
-		// This is cheating but the HAL routine's signatuire is really incorrect.
+		// Here we override the const qualifier because the HAL function call expects its parameter without 'const'.
+		// This is cheating but the HAL routine's signature is really incorrect.
 		crc = HAL_CRC_Calculate(&hcrc, (void *)buffer, byte_count);
 	OS_SYS_POSTSEMAPHORE(crcLock);
 	return ~crc;
