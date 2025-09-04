@@ -2,9 +2,9 @@
 * tcp.c
 *
 *  Created on: Nov 11, 2020
-*      Author: Andras Zsoter andras.zsoter@aequorix.com
+*      Author: Andras Zsoter
 *
-*      Copyright (c) Andras Zsoter 2020-2024.
+*      Copyright (c) Andras Zsoter 2020-2025.
 *
 * Permission is hereby granted, free of charge, to any person obtaining a copy
 * of this software and associated documentation files (the "Software"), to deal
@@ -25,6 +25,10 @@
 * THE SOFTWARE.
 *
 */
+
+// References:
+// https://www.ietf.org/rfc/rfc793.txt
+// https://datatracker.ietf.org/doc/html/rfc9293
 
 #include <network.h>
 #include <tcp.h>

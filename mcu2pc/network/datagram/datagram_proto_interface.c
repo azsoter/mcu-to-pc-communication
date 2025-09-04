@@ -2,7 +2,7 @@
 * datagram_proto_interface.c
 *
 *  Created on: Dec. 16, 2022
-*      Author: Andras Zsoter andras.zsoter@aequorix.com
+*      Author: Andras Zsoter
 *
 *      Copyright (c) Andras Zsoter 2022-2025.
 *

@@ -2,9 +2,9 @@
 * forth_telnet_wrapper.c
 *
 *  Created on: Dec 2, 2020
-*      Author: Andras Zsoter andras.zsoter@aequorix.com
+*      Author: Andras Zsoter
 *
-* Copyright (c) 2020-2024 Andras Zsoter
+* Copyright (c) 2020-2025 Andras Zsoter
 *
 * Permission is hereby granted, free of charge, to any person obtaining a copy
 * of this software and associated documentation files (the "Software"), to deal

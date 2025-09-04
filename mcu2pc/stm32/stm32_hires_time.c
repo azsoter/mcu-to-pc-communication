@@ -2,7 +2,7 @@
 * hires_time.c
 *
 *  Created on: Nov 8, 2020
-*      Author: Andras Zsoter andras.zsoter@aequorix.com
+*      Author: Andras Zsoter
 *
 *      Copyright (c) Andras Zsoter 2020-2023.
 *

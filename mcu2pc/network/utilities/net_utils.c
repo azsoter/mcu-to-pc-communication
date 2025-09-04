@@ -2,9 +2,9 @@
 * net_utils.c
 *
 *  Created on: Feb 11, 2021
-*      Author: Andras Zsoter andras.zsoter@aequorix.com
+*      Author: Andras Zsoter
 *
-*      Copyright (c) Andras Zsoter 2021-2024.
+*      Copyright (c) Andras Zsoter 2021-2025.
 *
 * Permission is hereby granted, free of charge, to any person obtaining a copy
 * of this software and associated documentation files (the "Software"), to deal

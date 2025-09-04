@@ -2,7 +2,7 @@
 * calculate_crc.c
 *
 *  Created on: Sep 20, 2020
-*      Author: Andras Zsoter andras.zsoter@aequorix.com
+*      Author: Andras Zsoter
 *
 *      Copyright (c) Andras Zsoter 2020-2025.
 *

@@ -2,9 +2,9 @@
 * ppp_ipv6cp.c
 *
 *  Created on: Oct 22, 2023
-*      Author: Andras Zsoter andras.zsoter@aequorix.com
+*      Author: Andras Zsoter
 *
-*      Copyright (c) Andras Zsoter 2023.
+*      Copyright (c) Andras Zsoter 2023-2025.
 *
 * Permission is hereby granted, free of charge, to any person obtaining a copy
 * of this software and associated documentation files (the "Software"), to deal

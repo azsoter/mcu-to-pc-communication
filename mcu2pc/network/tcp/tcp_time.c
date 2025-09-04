@@ -2,9 +2,9 @@
 * tcp_time.c
 *
 *  Created on: Dec 5, 2020
-*      Author: Andras Zsoter andras.zsoter@aequorix.com
+*      Author: Andras Zsoter
 *
-*      Copyright (c) Andras Zsoter 2020-2022.
+*      Copyright (c) Andras Zsoter 2020-2025.
 *
 * Permission is hereby granted, free of charge, to any person obtaining a copy
 * of this software and associated documentation files (the "Software"), to deal

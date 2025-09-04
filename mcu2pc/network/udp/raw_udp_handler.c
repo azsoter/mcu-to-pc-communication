@@ -2,7 +2,7 @@
 * raw_udp_handler.c
 *
 *  Created on: Nov 8, 2023
-*      Author: Andras Zsoter andras.zsoter@aequorix.com
+*      Author: Andras Zsoter
 *
 *      Copyright (c) Andras Zsoter 2023-2025.
 *

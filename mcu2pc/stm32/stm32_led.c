@@ -2,7 +2,7 @@
 * led.c
 *
 *  Created on: Jan 25, 2021
-*      Author: Andras Zsoter andras.zsoter@aequorix.com
+*      Author: Andras Zsoter
 *
 *      Copyright (c) Andras Zsoter 2020-2022.
 *

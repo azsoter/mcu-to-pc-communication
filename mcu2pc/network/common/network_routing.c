@@ -2,9 +2,9 @@
 * network_routing.c
 *
 *  Created on: Nov 5, 2023
-*      Author: Andras Zsoter andras.zsoter@aequorix.com
+*      Author: Andras Zsoter
 *
-*      Copyright (c) Andras Zsoter 2020-2024.
+*      Copyright (c) Andras Zsoter 2020-2025.
 *
 * Permission is hereby granted, free of charge, to any person obtaining a copy
 * of this software and associated documentation files (the "Software"), to deal
