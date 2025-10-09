@@ -2,7 +2,9 @@
 
  Communication Library between MCU and a PC (or multiple MCUs).
 
-Screen shots are taken with a device running the Nucleo example from the [examples repo](https://github.com/azsoter/mcu-to-pc-examples). I kept the examples separate from the library proper since it contains vendor specific code that may be irrelevant if one is using some other hardware.
+Screen shots are taken with a device running the Nucleo example from the [examples repo](https://github.com/azsoter/mcu-to-pc-examples).\
+I have separated the examples from the library proper since it contains vendor specific code that may be irrelevant if one is using some other hardware.\
+There is also a separate [Console App](https://github.com/azsoter/mcu-to-pc-console) written in C# to be run on a PC for talking to the device using some of the protocols included in this library.
 
  In all embedded projects I have ever worked on there came a time when there was some need to communicate with the device. It could be as simple as typing on a serial port, but some communication was always needed.
 
