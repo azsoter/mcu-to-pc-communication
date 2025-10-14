@@ -1,6 +1,6 @@
 # IP Networking
 
-A large portion of this library now consists of TCP/IP networking stuff, even though that wasn't the original goal when I started workign on it.
+A large portion of this library now consists of TCP/IP networking stuff, even though that wasn't the original goal when I started working on it.
 TCP/IP network code got added to the library sort of by accident.
 This happened during the COVID lockdown, when I was locked inside my apartment and somewhat bored, so things did get out of hand.
 
@@ -9,7 +9,7 @@ One question that came up was if I could use Ethernet as a physical device to fo
 So I made up a protocol for transporting blobs of data over a series of datagrams that would fit into a standard Ethernet frame of 1500 bytes and it is simple enough to work on just about anything, including microcontrollers with modest resources.
 
 At first even using bare Ethernet frames was considered as an option but soon it became obvious that it would not work
-too well on Windows since various flavours of Windows severly restrict what can and cannot be sent over raw sockets.
+too well on Windows since various flavours of Windows severely restrict what can and cannot be sent over raw sockets.
 But adding an IP and a UDP header isn't all that complicated so why not just use UDP? It is a perfectly valid protocol that
 can be sent between machines, even routing equipment will support sending UDP traffic so machines communicating don't even
 need to be close to each other.
@@ -31,12 +31,12 @@ __int process_XXX(network_packet_info_t *np, XXX_header_t *header, int length, u
 
 The first parameter is a pointer to an information structure that contains data already extracted from the Ethernet packet by lower level protocols, the address of the header for this particular protocol, the length of the remaining input data and the address and length of an output buffer where the response can be constructed.
 
-They return either the number of bytes generated in the output, of a nagative value if the processing has failed.
+They return either the number of bytes generated in the output, of a negative value if the processing has failed.
 
 Thus e.g. the function that processes Ethernet packets will call something that processes an IP packet passing it the start of the IP header, the Ethernet has already recorded the source and destination MAC address in the structure mentioned above, so the if some higher level function needs to check it they do not need to locate it inside the Ethernet frame. In turn the IP processing will extract IP addresses and it will call things such as the functions that process UDP or ICMP. As the functions processing the higher level protocols return, and indicate that they have placed some data to the output area, each layer adds its own headers to create a response that is ultimately sent back to the IP/MAC address where the Ethernet frame we are processing has come from.
 
 There was also some additional code to send out packets that we initiate (not as a response to another packet), but the just being able to send and receive UDP traffic was still a relatively trivial amount of code.
 
-Then came the question if TCP can be implemented on top of this mechanism. I had previous experience working on implementing a functioning TCP on something severly resource restricted so trying to add a minimalistic TCP stack looked very doable, and I could get one running in a relatively short time. Of course it has limitations, and it is somewhat a question it it is even a fully compliant TCP implementation, but it works well enough to run a HTTP server, thus making it possible to control the device through a web interface. A minimalistic telnet server I wrote some years ago, that allows the user to access a command interpreter (live Forth) using a telnet client was also ported to run on it.
+Then came the question if TCP can be implemented on top of this mechanism. I had previous experience working on implementing a functioning TCP on something severely resource restricted so trying to add a minimalistic TCP stack looked very doable, and I could get one running in a relatively short time. Of course it has limitations, and it is somewhat a question it it is even a fully compliant TCP implementation, but it works well enough to run a HTTP server, thus making it possible to control the device through a web interface. A minimalistic telnet server I wrote some years ago, that allows the user to access a command interpreter (live Forth) using a telnet client was also ported to run on it.
 
 Of course a TCP requires some sort of API. While one can use UDP by accessing things one packet at a time TCP really needs a socket interface so more code had to be added to make it work, at that point I have also added UDP sockets, although I find it more convenient to keep using the 'raw' packet data -- it requires so little code and so little overhead, at the expense of not being particularly standard.
