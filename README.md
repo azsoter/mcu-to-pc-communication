@@ -43,3 +43,9 @@ An HTTP server is also included to facilitate controlling the device through the
 ![Web Interface](./Web-Interface.png)
 
 But the network stack wasn't intended to be a full implementation with all the possible features, it was originally intended to just have enough to support sending UDP packets at least over the local network, but it has grown into an exercise with how little one can get away with and still have practical and useful functionality. It may be useful in some embedded systems but for any serious networking a more complete implementation of TCP/IP is perhaps a more appropriate choice.
+
+*And before anyone else comments on it: No people who are entirely sane do not write a TCP/IP implementation when they are bored.*
+
+*My only excuse is that I was locked up inside my apartment during the COVID19 lock down. Who can claim that everything they did during that time was entirely rational?*
+
+
