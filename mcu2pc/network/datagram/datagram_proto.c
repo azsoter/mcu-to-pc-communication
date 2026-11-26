@@ -337,6 +337,18 @@ static void SetConnected(DatagramHandler_t *dgh, network_packet_info_t *np)
 #endif
 }
 
+static void DgDumpRecvMap(const DatagramHandler_t *dgh)
+{
+	uint8_t i;
+	for (i = 0; i < DATAGRAM_RECVMAP_ENTRIES; i++)
+	{
+		if (0 != dgh->RecvMap[i].length)
+		{
+			PRINTF("map[%u] = (0x%08x, 0x%08x)\r\n", i, ntohl(dgh->RecvMap[i].offset), ntohl(dgh->RecvMap[i].length));
+		}
+	}
+}
+
 static void DgRecordReceived(DatagramHandler_t *dgh, uint32_t offs, uint32_t payloadLength)
 {
 	if ((dgh->rx_offset + dgh->rx_length) == offs)
@@ -684,6 +696,7 @@ int ProcessDataGram(DatagramHandler_t *dgh, network_packet_info_t *np, datagram_
 #if 0
                 	PUTS("Received Map:\r\n");
                 	HEXDUMP(dgh->RecvMap, sizeof(dgh->RecvMap));
+        			DgDumpRecvMap(dgh);
 #endif
 
                 	dgh->SegmentedMB->data_length = offs + payloadLength;

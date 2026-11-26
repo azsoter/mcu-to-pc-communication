@@ -4,7 +4,7 @@
 *  Created on: Sep 12, 2024
 *      Author: Andras Zsoter
 *
-*      Copyright (c) Andras Zsoter 2024-2025.
+*      Copyright (c) Andras Zsoter 2024-2026.
 *
 * Permission is hereby granted, free of charge, to any person obtaining a copy
 * of this software and associated documentation files (the "Software"), to deal
@@ -162,6 +162,7 @@ extern void mdns_periodic(network_interface_t *net);
 #if defined(NETWORK_DNS_SUPPORT)
 extern uint16_t dns_client_port;
 extern int ProcessIncomingDNSResponse(network_packet_info_t *np, const dns_header_t *dh, int length, uint8_t *output, int output_length);
+extern int dns_test(void);
 #endif
 
 #ifdef __cplusplus
