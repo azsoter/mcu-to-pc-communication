@@ -76,8 +76,8 @@ A datagram consists of a datagram header and a payload. The payload is just some
 | Numeric Value | Name | Send by | Meaning |
 | --- | --- | --- | --- |
 | 0x00 | Data Segment | Sender | Data segment in a multi-datagram transaction. The Offset field indicates where the data goes inside the buffer. |
-| 0x01 | Segmented Start | Sender | Start a multi-datagram transaction. The Offset field is the size of the buffer needed. **No data payload.** |
-| 0x02 | Segmented End | Sender | The end of a segmented transaction. No data payload. |
+| 0x01 | Segmented Start | Sender | Start a multi-datagram transaction. The Offset field is the size of the buffer needed. **May contain data payload.** |
+| 0x02 | Segmented End | Sender | The end of a segmented transaction. **May contain data payload.** |
 | 0x03 | Full packet | Sender | Single datagram transaction, Offset should be set to 0. The payload is the entire data sent. |
 | 0x04 | Data segment ACK | Recipient | Data segment has arrived and it is being copied to the user buffer. |
 | 0x05 | Segmented Start ACK | Recipient | Multi-datagram transaction has bene initiated, buffer is ready to receive data. |
