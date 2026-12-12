@@ -4,7 +4,7 @@
 *  Created on: Nov 17, 2023
 *      Author: Andras Zsoter
 *
-*      Copyright (c) Andras Zsoter 2023. All rights reserved.
+*      Copyright (c) Andras Zsoter 2023-2026 rights reserved.
 *
 * Permission is hereby granted, free of charge, to any person obtaining a copy
 * of this software and associated documentation files (the "Software"), to deal
@@ -36,6 +36,9 @@ extern "C" {
 //---------------------------------------------------------
 // Parameters of this function are already big endian.
 extern void CreateDatagramHeaderBE(datagram_header_t *dh , uint8_t type, uint16_t tag, uint32_t offset, uint32_t transaction_id, uint32_t time_stamp);
+// --------------------------------------------------------
+// Set time stamp to the curent time.
+extern void UpdateDatagramTimeStamp(datagram_header_t *dh);
 //---------------------------------------------------------
 // Dealing with incoming data and buffers is application specific.
 extern buffer_header_t *GetDatagramPayloadBuffer(DatagramHandler_t *dgh, uint16_t tag, int32_t length);

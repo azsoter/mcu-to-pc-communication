@@ -4,7 +4,7 @@
 *  Created on: Oct 12, 2020
 *      Author: Andras Zsoter
 *
-*      Copyright (c) Andras Zsoter 2020-2025.
+*      Copyright (c) Andras Zsoter 2020-2026.
 *
 * Permission is hereby granted, free of charge, to any person obtaining a copy
 * of this software and associated documentation files (the "Software"), to deal
@@ -164,6 +164,12 @@ void CreateDatagramHeaderBE(datagram_header_t *dh , uint8_t type, uint16_t tag, 
 	dh->length = htons(sizeof(datagram_header_t));
 	dh->reserved  = 0; // Setting it to zero (reserved bits for future development).
 	dh->header_size = sizeof(datagram_header_t);
+	dh->time_stamp = time_stamp;
+}
+
+void UpdateDatagramTimeStamp(datagram_header_t *dh)
+{
+	uint32_t time_stamp = DatagramTimeStampTime();
 	dh->time_stamp = time_stamp;
 }
 

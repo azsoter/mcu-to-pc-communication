@@ -4,7 +4,7 @@
 *  Created on: Oct 17, 2020
 *      Author: Andras Zsoter
 *
-*      Copyright (c) Andras Zsoter 2020-2025.
+*      Copyright (c) Andras Zsoter 2020-2026.
 *
 * Permission is hereby granted, free of charge, to any person obtaining a copy
 * of this software and associated documentation files (the "Software"), to deal
@@ -337,7 +337,6 @@ int SendWrappedSegmented_multipass_with_window(DatagramHandler_t *dgh, uint16_t 
 				dh = (datagram_header_t *)(dg + dgh->ConnectionDetails.payload_offset);
 				dh->retransmit_count = (255 >= retry) ? ((uint8_t)retry) : 255;
 #endif
-				AddLowerLevelHeadersToDatagram(dgh, dg, segment_length + sizeof(datagram_header_t));
 
 				if (0 == retry)
 				{
@@ -362,6 +361,9 @@ int SendWrappedSegmented_multipass_with_window(DatagramHandler_t *dgh, uint16_t 
                     }
                 }
 // ----------------------------------------------------------------------------------
+                UpdateDatagramTimeStamp(dh);
+				AddLowerLevelHeadersToDatagram(dgh, dg, segment_length + sizeof(datagram_header_t));
+
 				mb->data = mb->buffer;
 				mb->data_length = len;
 				res = TransmitDatagramMB(dgh, mb);
@@ -383,8 +385,7 @@ int SendWrappedSegmented_multipass_with_window(DatagramHandler_t *dgh, uint16_t 
 		{
 			break;
 		}
-
-		if (0 != sent)
+		else
 		{
 			while (0 != CheckAllAck(dgh, ph->payloadLength))
 			{
