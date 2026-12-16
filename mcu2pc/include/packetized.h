@@ -35,6 +35,7 @@ extern "C" {
 
 #include <stdint.h>
 #include <os_sys.h>
+#include <background_worker.h>
 
 //#define PACKETIZED_VERBOSE
 
@@ -105,6 +106,9 @@ struct PacketizedProtoHandler
 {
 	void *dev;
 	OS_SYS_Semaphore transmitterLock;
+#if defined(PACKETIZED_DATAGRAM_CRC_IN_BACKGROUND)
+	background_chore_t bg_chore; // For calculating CRC in the background.
+#endif
 	uint8_t *internalBuffer;
 	uint32_t internalBufferLength;
 #if 0

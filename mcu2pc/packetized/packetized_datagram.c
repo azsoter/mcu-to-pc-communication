@@ -57,9 +57,9 @@ uint16_t WrapSingleDatagram(DatagramHandler_t *dgh, uint8_t *buffer, uint16_t ta
 	uint32_t ts;
 	datagram_header_t *dh = (datagram_header_t *)(buffer + dgh->ConnectionDetails.payload_offset);
 	uint8_t *p = (uint8_t *)(dh + 1);
-	memcpy(p, ph, sizeof(PacketHeader_t));
+	MEMCPY(p, ph, sizeof(PacketHeader_t));
 	p += sizeof(PacketHeader_t);
-	memcpy(p, payLoad, ph->payloadLength);
+	MEMCPY(p, payLoad, ph->payloadLength);
 	p += ph->payloadLength;
 
 	if (0 != (ph->packetInfo & PACKET_INFO_USE_CRC))
@@ -110,7 +110,7 @@ uint16_t WrapDataSegment(DatagramHandler_t *dgh, uint8_t dg_type, uint8_t *buffe
 
 	if (0 != segment_length)
 	{
-		memcpy(p, payload, segment_length);
+		MEMCPY(p, payload, segment_length);
 		p += segment_length;
 	}
 
@@ -244,7 +244,7 @@ static int CheckAllAck(DatagramHandler_t *dgh, uint32_t length)
 // The Segmented start datagram wraps the packet header in its payload.
 // The packet payload follows (segments).
 // If the packetized protocol requires a CRC it is send as the payload of the Segmented end datagram.
-int SendWrappedSegmented_multipass_with_window(DatagramHandler_t *dgh, uint16_t tag, const PacketHeader_t *ph, const uint8_t *payLoad, uint32_t packet_length)
+int SendWrappedSegmented_multipass_with_window(PacketizedProtoHandler_t *pph, DatagramHandler_t *dgh, uint16_t tag, const PacketHeader_t *ph, const uint8_t *payLoad, uint32_t packet_length)
 {
 	int res;
 	uint32_t crc;
@@ -265,6 +265,17 @@ int SendWrappedSegmented_multipass_with_window(DatagramHandler_t *dgh, uint16_t 
 	uint32_t sent;
 	uint64_t time_0, dt;
 	uint32_t seg0, ack0, seg_outstanding, acks;
+
+#if defined(PACKETIZED_DATAGRAM_CRC_IN_BACKGROUND)
+	if (0 != (ph->packetInfo & PACKET_INFO_USE_CRC))
+	{
+		res = start_background_crc_calculation(&(pph->bg_chore), payLoad, ph->payloadLength, OS_SYS_TIMEOUT_FOREVER);
+		if (0 != res)
+		{
+			return res;
+		}
+	}
+#endif
 
 	time_0 = HiresTime();
 
@@ -426,7 +437,16 @@ int SendWrappedSegmented_multipass_with_window(DatagramHandler_t *dgh, uint16_t 
 	// If the packet requires a CRC calculate it and send it in the payload of the SegmentedEnd datagram.
 	if (0 != (ph->packetInfo & PACKET_INFO_USE_CRC))
 	{
+#if defined(PACKETIZED_DATAGRAM_CRC_IN_BACKGROUND)
+		if (0 != retrieve_crc_calculation_result(&(pph->bg_chore), &crc, OS_SYS_TIMEOUT_FOREVER))
+		{
+			// Background calculation has failed (it should NEVER actually happen).
+			// Fall back on calculating CRC now.
+			crc = calculate_crc(payLoad, ph->payloadLength);
+		}
+#else
 		crc = calculate_crc(payLoad, ph->payloadLength);
+#endif
 		// Make sure CRC is always stored little endian.
 		crc_bytes[0] = (uint8_t)(0xFF & crc);
 		crc_bytes[1] = (uint8_t)(0xFF & (crc >> 8));
@@ -749,7 +769,7 @@ int SendWrappedSegmented_multipass(DatagramHandler_t *dgh, uint16_t tag, const P
 	return 0;
 }
 // -----------------------------
-int SendWrappedPacket(DatagramHandler_t *dgh, const PacketHeader_t *ph, const uint8_t *payLoad, uint16_t tag)
+int SendWrappedPacket(PacketizedProtoHandler_t *pph, DatagramHandler_t *dgh, const PacketHeader_t *ph, const uint8_t *payLoad, uint16_t tag)
 {
 	uint32_t total_length;
 	unsigned int crc_length = ((0 != (ph->packetInfo & PACKET_INFO_USE_CRC)) ? sizeof(uint32_t) : 0);
@@ -772,7 +792,7 @@ int SendWrappedPacket(DatagramHandler_t *dgh, const PacketHeader_t *ph, const ui
 #if 1
 		// return SendWrappedSegmented_multipass(dgh, tag, ph, payLoad, total_length);
 
-		return SendWrappedSegmented_multipass_with_window(dgh, tag, ph, payLoad, total_length);
+		return SendWrappedSegmented_multipass_with_window(pph, dgh, tag, ph, payLoad, total_length);
 #else
 		return SendWrappedSegmented_singlepass(dgh, tag, ph, payLoad, total_length);
 #endif
@@ -894,7 +914,7 @@ void packetized_datagram_ReceiverLoop(PacketizedProtoHandler_t *pph)
 					else
 					{
 						// Copy payload to the user buffer.
-						memcpy(buffer, incoming->data + sizeof(PacketHeader_t), ph->payloadLength);
+						MEMCPY(buffer, incoming->data + sizeof(PacketHeader_t), ph->payloadLength);
 					}
 
 					// Process the packet.
@@ -975,7 +995,7 @@ int packetized_datagram_SendPacket_unlocked(PacketizedProtoHandler_t *pph, const
 	packetized_printHeader(ph);
 #endif
 
-	return SendWrappedPacket(dgh, ph, payLoad, 0); // Invent something for tag.
+	return SendWrappedPacket(pph, dgh, ph, payLoad, 0); // Invent something for tag.
 }
 
 int packetized_datagram_ioctl(struct PacketizedProtoHandler *pph, uint32_t request, void *p)
@@ -1024,6 +1044,7 @@ int packetized_datagram_InitConnection(PacketizedProtoHandler_t *pph, packetized
 	OS_SYS_ASSERT(0 != pph);
 	OS_SYS_ASSERT(0 != dev);
 	OS_SYS_ASSERT(0 != dgh);
+
 	pph->dev = dev;
 	dev->dgHandler = dgh;
 	dev->pph = pph;
@@ -1034,7 +1055,11 @@ int packetized_datagram_InitConnection(PacketizedProtoHandler_t *pph, packetized
 	RegisterDataConsumer(dgh, dev);
 	pph->sendPacket = packetized_datagram_SendPacket_unlocked;
 	pph->ioctl = packetized_datagram_ioctl;
+#if defined(PACKETIZED_DATAGRAM_CRC_IN_BACKGROUND)
+	return initialize_background_chore(&(pph->bg_chore));
+#else
 	return 0;
+#endif
 }
 
 #endif // CONFIG_USE_DATAGRAM_BASED_TRANSPORT
