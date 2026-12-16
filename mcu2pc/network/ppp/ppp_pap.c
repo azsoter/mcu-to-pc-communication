@@ -4,7 +4,7 @@
 *  Created on: Oct 29, 2023
 *      Author: Andras Zsoter
 *
-*      Copyright (c) Andras Zsoter 2023-2025.
+*      Copyright (c) Andras Zsoter 2023-2026.
 *
 * Permission is hereby granted, free of charge, to any person obtaining a copy
 * of this software and associated documentation files (the "Software"), to deal
@@ -121,7 +121,7 @@ static int ppp_pap_verify_peer(ppp_state_t *ppp, const char *name, uint8_t name_
 	}
 
 	p = alloca(name_length + 1);
-	memcpy(p, name, name_length);
+	MEMCPY(p, name, name_length);
 	p[name_length] = 0;
 
 	s = ppp_auth_secret(PPP_PROTOCOL_PAP, 0, p);

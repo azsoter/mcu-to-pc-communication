@@ -4,7 +4,7 @@
 *  Created on: Jan 18, 2021
 *      Author: Andras Zsoter
 *
-*      Copyright (c) Andras Zsoter 2021-2025.
+*      Copyright (c) Andras Zsoter 2021-2026.
 *
 * Permission is hereby granted, free of charge, to any person obtaining a copy
 * of this software and associated documentation files (the "Software"), to deal
@@ -215,7 +215,7 @@ int httpd_check_path(httpd_state_t *httpd)
 		{
 			if (i < (HTTPD_SUPPORTED_PATH_LENGTH))
 			{
-				memcpy(httpd->path, httpd->input, i);
+				MEMCPY(httpd->path, httpd->input, i);
 				httpd->path[i] = 0;
 				httpd_consume_input(httpd, i);
 				httpd->path_defined = 1;

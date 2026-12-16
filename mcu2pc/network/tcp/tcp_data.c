@@ -4,7 +4,7 @@
 *  Created on: Nov 15, 2020
 *      Author: Andras Zsoter
 *
-*      Copyright (c) Andras Zsoter 2020-2025.
+*      Copyright (c) Andras Zsoter 2020-2026.
 *
 * Permission is hereby granted, free of charge, to any person obtaining a copy
 * of this software and associated documentation files (the "Software"), to deal
@@ -428,7 +428,7 @@ void tcp_cull_dependents(tcp_connection_t *con)
 int tcp_copy_data(uint8_t *to, const uint8_t *from, int space, int length)
 {
 	int cnt = (space <= length) ? space : length;
-	memcpy(to, from, cnt);
+	MEMCPY(to, from, cnt);
 	return cnt;
 }
 // ---------------------------------------------------------------------------------------------------------

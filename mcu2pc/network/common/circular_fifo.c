@@ -4,7 +4,7 @@
 *  Created on: Dec 12, 2020
 *      Author: Andras Zsoter
 *
-*      Copyright (c) Andras Zsoter 2020-2025.
+*      Copyright (c) Andras Zsoter 2020-2026.
 *
 * Permission is hereby granted, free of charge, to any person obtaining a copy
 * of this software and associated documentation files (the "Software"), to deal
@@ -94,7 +94,7 @@ size_t circular_fifo_buffer_bytes(circular_fifo_t *fifo, const uint8_t *src, siz
     		{
     			cnt = count;
     		}
-    		memcpy(&(fifo->buffer[wi]), src, cnt);
+    		MEMCPY(&(fifo->buffer[wi]), src, cnt);
     		fifo->write_index = (wi + cnt) % fifo->size;
     	}
     	return cnt;
@@ -111,7 +111,7 @@ size_t circular_fifo_buffer_bytes(circular_fifo_t *fifo, const uint8_t *src, siz
     if (cnt >= count)
     {
     	cnt = count;
-    	memcpy(&(fifo->buffer[wi]), src, cnt);
+    	MEMCPY(&(fifo->buffer[wi]), src, cnt);
     	fifo->write_index = (wi + cnt) % fifo->size;
     	return cnt;
     }
@@ -119,7 +119,7 @@ size_t circular_fifo_buffer_bytes(circular_fifo_t *fifo, const uint8_t *src, siz
     {
     	if (0 != cnt)
     	{
-    		memcpy(&(fifo->buffer[wi]), src, cnt);
+    		MEMCPY(&(fifo->buffer[wi]), src, cnt);
     		buffered = cnt;
     		count -=cnt;
     	}
@@ -132,7 +132,7 @@ size_t circular_fifo_buffer_bytes(circular_fifo_t *fifo, const uint8_t *src, siz
     		{
     			cnt = count;
     		}
-    		memcpy(fifo->buffer, src + buffered, cnt);
+    		MEMCPY(fifo->buffer, src + buffered, cnt);
     		buffered += cnt;
     	}
     	fifo->write_index = (wi + buffered) % fifo->size;
@@ -170,7 +170,7 @@ size_t circular_fifo_retrieve_bytes(const circular_fifo_t *fifo, uint8_t *dst, s
 	    {
 	    	cnt = count;
 	    }
-	    memcpy(dst, &(fifo->buffer[ri]), cnt);
+	    MEMCPY(dst, &(fifo->buffer[ri]), cnt);
 	    return cnt;
 	}
 
@@ -180,13 +180,13 @@ size_t circular_fifo_retrieve_bytes(const circular_fifo_t *fifo, uint8_t *dst, s
 	if (count <= cnt)
 	{
 		cnt = count;
-		memcpy(dst, &(fifo->buffer[ri]), cnt);
+		MEMCPY(dst, &(fifo->buffer[ri]), cnt);
 		return cnt;
 	}
 
 	if (0 != cnt)
 	{
-		memcpy(dst, &(fifo->buffer[ri]), cnt);
+		MEMCPY(dst, &(fifo->buffer[ri]), cnt);
 		buffered = cnt;
 		count -= cnt;
 	}
@@ -199,7 +199,7 @@ size_t circular_fifo_retrieve_bytes(const circular_fifo_t *fifo, uint8_t *dst, s
 		{
 			cnt = count;
 		}
-		memcpy(dst + buffered, fifo->buffer, cnt);
+		MEMCPY(dst + buffered, fifo->buffer, cnt);
 		buffered += cnt;
 	}
 	return buffered;
@@ -228,7 +228,7 @@ size_t circular_fifo_buffer_bytes(circular_fifo_t *fifo, const uint8_t *src, siz
 
 	if ((wi + count) <= (fifo->size - 1))
 	{
-		memcpy(&(fifo->buffer[wi]), src, count);
+		MEMCPY(&(fifo->buffer[wi]), src, count);
 	}
 	else
 	{
@@ -236,7 +236,7 @@ size_t circular_fifo_buffer_bytes(circular_fifo_t *fifo, const uint8_t *src, siz
 		cnt = fifo->size - wi;
 		if (0 != cnt)
 		{
-			memcpy(&(fifo->buffer[wi]), src, cnt);
+			MEMCPY(&(fifo->buffer[wi]), src, cnt);
 			src += cnt;
 			cnt = count - cnt;
 		}
@@ -247,7 +247,7 @@ size_t circular_fifo_buffer_bytes(circular_fifo_t *fifo, const uint8_t *src, siz
 
 		if (0 != cnt)
 		{
-			memcpy(fifo->buffer, src, cnt);
+			MEMCPY(fifo->buffer, src, cnt);
 		}
 	}
 
@@ -278,7 +278,7 @@ size_t circular_fifo_retrieve_bytes(const circular_fifo_t *fifo, uint8_t *dst, s
 
 	if ((ri + count) <= (fifo->size - 1))
 	{
-		memcpy(dst, &(fifo->buffer[ri]), count);
+		MEMCPY(dst, &(fifo->buffer[ri]), count);
 	}
 	else
 	{
@@ -286,7 +286,7 @@ size_t circular_fifo_retrieve_bytes(const circular_fifo_t *fifo, uint8_t *dst, s
 		cnt = fifo->size - ri;
 		if (0 != cnt)
 		{
-			memcpy(dst, &(fifo->buffer[ri]), cnt);
+			MEMCPY(dst, &(fifo->buffer[ri]), cnt);
 			dst += cnt;
 			cnt = count - cnt;
 		}
@@ -297,7 +297,7 @@ size_t circular_fifo_retrieve_bytes(const circular_fifo_t *fifo, uint8_t *dst, s
 
 		if (0 != cnt)
 		{
-			memcpy(dst, fifo->buffer, cnt);
+			MEMCPY(dst, fifo->buffer, cnt);
 		}
 	}
 

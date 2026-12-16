@@ -4,7 +4,7 @@
 *  Created on: Jan 28, 2021
 *      Author: Andras Zsoter
 *
-*      Copyright (c) Andras Zsoter 2021-2025.
+*      Copyright (c) Andras Zsoter 2021-2026.
 *
 * Permission is hereby granted, free of charge, to any person obtaining a copy
 * of this software and associated documentation files (the "Software"), to deal
@@ -223,7 +223,7 @@ void adjust_ipv6_sender_address(network_packet_info_t *np)
 // Given an IPv6 address create the corresponding solicited node multicast address.
 void make_solicited_mode_multicast_address(ip6_address_t *solicited_node_multicast_address, const ip6_address_t *ipaddress)
 {
-	memcpy(solicited_node_multicast_address, &solicited_node_multicast_prefix, sizeof(solicited_node_multicast_prefix));
+	MEMCPY(solicited_node_multicast_address, &solicited_node_multicast_prefix, sizeof(solicited_node_multicast_prefix));
 	solicited_node_multicast_address->bytes[13] = ipaddress->bytes[13];
 	solicited_node_multicast_address->bytes[14] = ipaddress->bytes[14];
 	solicited_node_multicast_address->bytes[15] = ipaddress->bytes[15];
@@ -637,7 +637,7 @@ int process_ipv6(network_packet_info_t *np, ip6_header_t *header, int length, ui
 						output_length - net->net_ip6_header_size);
 			if ((NETWORK_ERROR_PORT_NOT_OPEN == res) && (np->is_unicast)) // No open port, and it wasn't a broadcast.
 			{
-				memcpy(output + net->net_ip6_header_size + sizeof(icmp_header_t), header, 64);
+				MEMCPY(output + net->net_ip6_header_size + sizeof(icmp_header_t), header, 64);
 				icmph = (icmpv6_header_t *)(output + net->net_ip6_header_size);
 				icmph->type = ICMPv6_TYPE_DESTINATION_UNREACHABLE;
 				icmph->code = ICMPv6_CODE_PORT_UNREACHABLE;
@@ -657,7 +657,7 @@ int process_ipv6(network_packet_info_t *np, ip6_header_t *header, int length, ui
 		default:
 			if (np->is_unicast) // Not a broadcast.
 			{
-				memcpy(output + net->net_ip6_header_size + sizeof(icmp_header_t), header, 64);
+				MEMCPY(output + net->net_ip6_header_size + sizeof(icmp_header_t), header, 64);
 				icmph = (icmp_header_t *)(output + net->net_ip6_header_size);
 				icmph->type = ICMPv6_TYPE_PARAMETER_PROBLEM;
 				icmph->code = ICMPv6_CODE_UNRECOGNIZED_NEXT_HEADER; // We don't do this protocol.

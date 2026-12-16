@@ -652,7 +652,7 @@ int ProcessDataGram(DatagramHandler_t *dgh, network_packet_info_t *np, datagram_
             	if (0 < payloadLength)
             	{
             		DgRecordReceived(dgh, 0, payloadLength);
-            		memcpy(dgh->SegmentedMB->data, payload, payloadLength);
+            		MEMCPY(dgh->SegmentedMB->data, payload, payloadLength);
             	}
             }
 
@@ -697,7 +697,7 @@ int ProcessDataGram(DatagramHandler_t *dgh, network_packet_info_t *np, datagram_
                 	    }
 
                 		// Copy packet contents to the user buffer.
-                	    memcpy(dgh->SegmentedMB->data + offs, payload, payloadLength);
+                	    MEMCPY(dgh->SegmentedMB->data + offs, payload, payloadLength);
                 	}
 #if 0
                 	PUTS("Received Map:\r\n");
@@ -773,7 +773,7 @@ int ProcessDataGram(DatagramHandler_t *dgh, network_packet_info_t *np, datagram_
                 if (0 != user_mb)
                 {
                 	ackType = Datagram_FullPacketACK;
-                    memcpy(user_mb->data, payload, payloadLength);
+                    MEMCPY(user_mb->data, payload, payloadLength);
                     dgh->FullPacketLength = length;
                     dgh->FullPacketTransactionRecvID = transactionID;
 
@@ -914,7 +914,7 @@ int ProcessDataGram(DatagramHandler_t *dgh, network_packet_info_t *np, datagram_
 #endif
                     if (payloadLength > 0)
                     {
-                    	memcpy(output + sizeof(datagram_header_t), payload, payloadLength);
+                    	MEMCPY(output + sizeof(datagram_header_t), payload, payloadLength);
                     }
                     CreateDatagramHeaderBE((datagram_header_t *)output , dh->type, htons(DataGram_System_Request_Tag_EchoReply), dh->offset, dh->transaction_id, dh->time_stamp);
                     AdjustDatagramLength((datagram_header_t *)output, payloadLength);
@@ -938,7 +938,7 @@ int ProcessDataGram(DatagramHandler_t *dgh, network_packet_info_t *np, datagram_
 #else
                 		uint64_t now = HiresTime();
                 		uint64_t sent_time;
-                		memcpy(&sent_time, payload + 4, sizeof(sent_time)); // Memcpy(), not type cast, because payload may be unaligned here.
+                		MEMCPY(&sent_time, payload + 4, sizeof(sent_time)); // Memcpy(), not type cast, because payload may be unaligned here.
                 		SetEchoReplyDelay(&dgHandler, now - sent_time);
                 		// dgh->EchoReplyDelay = now - sent_time;
                 		// DatagramCalculateRtt(dgh);
@@ -1088,7 +1088,7 @@ int SendEchoRequestDatagramWithTimeStamp(DatagramHandler_t *dgh)
 
 	packet_length = 12;
 	uint64_t ht = HiresTime();
-	memcpy(p + 4, &ht, sizeof(ht)); // Memcpy(), not type cast, because p may be unaligned here.
+	MEMCPY(p + 4, &ht, sizeof(ht)); // Memcpy(), not type cast, because p may be unaligned here.
 
 	p += packet_length;
 	ts = DatagramTimeStampTime();

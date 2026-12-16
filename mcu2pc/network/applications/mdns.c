@@ -4,7 +4,7 @@
 *  Created on: Oct 30, 2024
 *      Author: Andras Zsoter
 *
-*      Copyright (c) Andras Zsoter 2024-2025.
+*      Copyright (c) Andras Zsoter 2024-2026.
 *
 * Permission is hereby granted, free of charge, to any person obtaining a copy
 * of this software and associated documentation files (the "Software"), to deal
@@ -124,7 +124,7 @@ int mdns_set_our_hostname(const uint8_t *name, int name_length)
 	}
 
 	lock_mDNS();
-		memcpy(local_hostname + 1, name, name_length);
+		MEMCPY(local_hostname + 1, name, name_length);
 		local_hostname[0] = name_length;
 		for (i = 0; 0 != NetworkInterfaces[i]; i++)
 		{
@@ -151,7 +151,7 @@ int mdns_get_our_hostname(uint8_t *buffer)
 		res = local_hostname[0] & 0x3F;
 		if (0 < res)
 		{
-			memcpy(buffer, local_hostname + 1, res);
+			MEMCPY(buffer, local_hostname + 1, res);
 		}
 	unlock_mDNS();
 	return res;
@@ -297,7 +297,7 @@ int mdns_append_A_response(uint8_t *output, const uint8_t *name, int name_length
 	uint8_t *op = output;
 	if (0 != name_length)	// name_length==0 means the name has been appended already.
 	{
-		memcpy(op, name, name_length);
+		MEMCPY(op, name, name_length);
 		op += name_length;
 	}
 
@@ -316,12 +316,12 @@ int mdns_append_AAAA_response(uint8_t *output, const uint8_t *name, int name_len
 	uint8_t *op = output;
 	if (0 != name_length)	// name_length==0 means the name has been appended already.
 	{
-		memcpy(op, name, name_length);
+		MEMCPY(op, name, name_length);
 		op += name_length;
 	}
 
 	op += dns_append_response_header(op, DNS_RR_TYPE_AAAA, (DNS_QCLASS_IN | MDNS_CASH_FLUSH), ttl, 16);
-	memcpy(op, address, sizeof(ip6_address_t));
+	MEMCPY(op, address, sizeof(ip6_address_t));
 	op += 16;
 	return op - output;
 }
@@ -338,11 +338,11 @@ int mdns_append_ptr_response_our_name(uint8_t *output, const uint8_t *name, int 
 	}
 
 	data_length = local_hostname[0] + 1 + sizeof(dot_local_domain);
-	memcpy(op, name, name_length);
+	MEMCPY(op, name, name_length);
 	op += name_length;
 	op += dns_append_response_header(op, DNS_RR_TYPE_PTR, (DNS_QCLASS_IN | MDNS_CASH_FLUSH), ttl, data_length);
-	memcpy(op, local_hostname, local_hostname[0] + 1);
-	memcpy(op + local_hostname[0] + 1, dot_local_domain, sizeof(dot_local_domain));
+	MEMCPY(op, local_hostname, local_hostname[0] + 1);
+	MEMCPY(op + local_hostname[0] + 1, dot_local_domain, sizeof(dot_local_domain));
 	op += data_length;
 	return op - output;
 }
@@ -395,8 +395,8 @@ int mdns_append_our_name(uint8_t *msg, int ix, int length, uint16_t *first_menti
 		return -1;
 	}
 
-	memcpy(msg + ix, local_hostname, local_hostname[0] + 1);
-	memcpy(msg + ix + local_hostname[0] + 1, dot_local_domain, sizeof(dot_local_domain));
+	MEMCPY(msg + ix, local_hostname, local_hostname[0] + 1);
+	MEMCPY(msg + ix + local_hostname[0] + 1, dot_local_domain, sizeof(dot_local_domain));
 	return len;
 }
 
@@ -425,12 +425,12 @@ int mdns_add_answers(const network_interface_t *net, uint32_t flags, uint8_t *ms
 		}
 
 		device_info_first_mention  = dns_calculate_compressed_pointer(ix);
-		memcpy(msg + ix, device_info_tcp_local_domain, sizeof(device_info_tcp_local_domain));
+		MEMCPY(msg + ix, device_info_tcp_local_domain, sizeof(device_info_tcp_local_domain));
 		ix += sizeof(device_info_tcp_local_domain);
 		ix += dns_append_response_header(msg + ix, DNS_RR_TYPE_PTR, DNS_QCLASS_IN, ttl, data_length);
 
 		tmp16 = dns_calculate_compressed_pointer(ix);
-		memcpy(msg + ix, local_hostname, local_hostname[0] + 1);
+		MEMCPY(msg + ix, local_hostname, local_hostname[0] + 1);
 		ix += local_hostname[0] + 1;
 		msg[ix++] = (uint8_t)(device_info_first_mention >> 8);
 		msg[ix++] = (uint8_t)device_info_first_mention;
@@ -447,7 +447,7 @@ int mdns_add_answers(const network_interface_t *net, uint32_t flags, uint8_t *ms
 		msg[ix++] = (uint8_t)tmp16;
 
 		ix += dns_append_response_header(msg + ix, DNS_RR_TYPE_TXT, DNS_QCLASS_IN, ttl, data_length);
-		memcpy(msg + ix, txtvers1, sizeof(txtvers1));
+		MEMCPY(msg + ix, txtvers1, sizeof(txtvers1));
 		ix += sizeof(txtvers1);
 		*rcount += 1;	// Increment number of answers.
 
@@ -467,9 +467,9 @@ int mdns_add_answers(const network_interface_t *net, uint32_t flags, uint8_t *ms
 		msg[ix++] = (uint8_t)0;		   // Port MSB
 		msg[ix++] = (uint8_t)0;		   // Port LSB.
 		our_name_first_mention = dns_calculate_compressed_pointer(ix);
-		memcpy(msg + ix, local_hostname, local_hostname[0] + 1);
+		MEMCPY(msg + ix, local_hostname, local_hostname[0] + 1);
 		ix += local_hostname[0] + 1;
-		memcpy(msg + ix, dot_local_domain, sizeof(dot_local_domain));
+		MEMCPY(msg + ix, dot_local_domain, sizeof(dot_local_domain));
 		ix += sizeof(dot_local_domain);
 		*rcount += 1;	// Increment number of answers.
 	}
@@ -482,10 +482,10 @@ int mdns_add_answers(const network_interface_t *net, uint32_t flags, uint8_t *ms
 			return -1;
 		}
 		tmp16 = dns_calculate_compressed_pointer(ix);
-		memcpy(msg + ix, services_dns_sd_udp_local_domain, sizeof(services_dns_sd_udp_local_domain));
+		MEMCPY(msg + ix, services_dns_sd_udp_local_domain, sizeof(services_dns_sd_udp_local_domain));
 		ix += sizeof(services_dns_sd_udp_local_domain);
 		ix += dns_append_response_header(msg + ix, DNS_RR_TYPE_PTR, DNS_QCLASS_IN, ttl, data_length);
-		memcpy(msg + ix, device_info_tcp_local_domain, sizeof(device_info_tcp_local_domain));
+		MEMCPY(msg + ix, device_info_tcp_local_domain, sizeof(device_info_tcp_local_domain));
 		ix += sizeof(device_info_tcp_local_domain);
 		*rcount += 1;	// Increment number of answers.
 
@@ -499,7 +499,7 @@ int mdns_add_answers(const network_interface_t *net, uint32_t flags, uint8_t *ms
 		msg[ix++] = (uint8_t)tmp16;
 		ix += dns_append_response_header(msg + ix, DNS_RR_TYPE_PTR, DNS_QCLASS_IN, ttl, data_length);
 		http_tcp_local_first_mention = dns_calculate_compressed_pointer(ix);
-		memcpy(msg + ix, http_tcp_local_domain, sizeof(http_tcp_local_domain));
+		MEMCPY(msg + ix, http_tcp_local_domain, sizeof(http_tcp_local_domain));
 		ix += sizeof(http_tcp_local_domain);
 		*rcount += 1;	// Increment number of answers.
 #endif
@@ -513,11 +513,11 @@ int mdns_add_answers(const network_interface_t *net, uint32_t flags, uint8_t *ms
 			return -1;
 		}
 		http_tcp_local_first_mention = dns_calculate_compressed_pointer(ix);
-		memcpy(msg + ix, http_tcp_local_domain, sizeof(http_tcp_local_domain));
+		MEMCPY(msg + ix, http_tcp_local_domain, sizeof(http_tcp_local_domain));
 		ix += sizeof(http_tcp_local_domain);
 		ix += dns_append_response_header(msg + ix, DNS_RR_TYPE_PTR, DNS_QCLASS_IN, ttl, data_length);
 		tmp16 = dns_calculate_compressed_pointer(ix);
-		memcpy(msg + ix, local_hostname, local_hostname[0] + 1);
+		MEMCPY(msg + ix, local_hostname, local_hostname[0] + 1);
 		ix += local_hostname[0] + 1;
 		msg[ix++] = (uint8_t)(http_tcp_local_first_mention>> 8);
 		msg[ix++] = (uint8_t)http_tcp_local_first_mention;
@@ -531,7 +531,7 @@ int mdns_add_answers(const network_interface_t *net, uint32_t flags, uint8_t *ms
 		msg[ix++] = (uint8_t)((tmp16) >> 8);
 		msg[ix++] = (uint8_t)(tmp16);
 		ix += dns_append_response_header(msg + ix, DNS_RR_TYPE_TXT, DNS_QCLASS_IN, ttl, data_length);
-		memcpy(msg + ix, txtvers1, sizeof(txtvers1));
+		MEMCPY(msg + ix, txtvers1, sizeof(txtvers1));
 		ix += sizeof(txtvers1);
 		*rcount += 1;	// Increment number of answers.
 
@@ -550,9 +550,9 @@ int mdns_add_answers(const network_interface_t *net, uint32_t flags, uint8_t *ms
 		msg[ix++] = (uint8_t)((HTTP_SERVER_PORT) >> 8);
 		msg[ix++] = (uint8_t)(HTTP_SERVER_PORT);
 		our_name_first_mention = dns_calculate_compressed_pointer(ix);
-		memcpy(msg + ix, local_hostname, local_hostname[0] + 1);
+		MEMCPY(msg + ix, local_hostname, local_hostname[0] + 1);
 		ix += local_hostname[0] + 1;
-		memcpy(msg + ix, dot_local_domain, sizeof(dot_local_domain));
+		MEMCPY(msg + ix, dot_local_domain, sizeof(dot_local_domain));
 		ix += sizeof(dot_local_domain);
 		*rcount += 1;	// Increment number of answers.
 	}
@@ -1023,7 +1023,7 @@ int ProcessMDnsResponse(network_packet_info_t *np, const dns_header_t *dh, int l
 			case DNS_RR_TYPE_AAAA:
 				if (16 == dlen)
 				{
-					memcpy(&ip_addr, p, sizeof(ip_address_t));
+					MEMCPY(&ip_addr, p, sizeof(ip_address_t));
 					is_match = mdns_check_our_name(name);
 					if (is_match)
 					{
@@ -1175,9 +1175,9 @@ int mdns_transmit_message(network_packet_info_t *np, buffer_header_t *mb)
 // ----------------------------------------------------------------------------------------------------------------------------------------
 void mdns_append_our_name_to_buffer(buffer_header_t *mb)
 {
-	memcpy(&(mb->data[mb->data_length]), local_hostname, local_hostname[0] + 1);
+	MEMCPY(&(mb->data[mb->data_length]), local_hostname, local_hostname[0] + 1);
 	mb->data_length += local_hostname[0] + 1;
-	memcpy(&(mb->data[mb->data_length]), dot_local_domain, sizeof(dot_local_domain));
+	MEMCPY(&(mb->data[mb->data_length]), dot_local_domain, sizeof(dot_local_domain));
 	mb->data_length += sizeof(dot_local_domain);
 }
 // Build a DNS request to resolve our host name.

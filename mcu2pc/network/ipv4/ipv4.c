@@ -4,7 +4,7 @@
 *  Created on: Feb 10, 2021
 *      Author: Andras Zsoter
 *
-*      Copyright (c) Andras Zsoter 2021-2025.
+*      Copyright (c) Andras Zsoter 2021-2026.
 *
 * Permission is hereby granted, free of charge, to any person obtaining a copy
 * of this software and associated documentation files (the "Software"), to deal
@@ -135,7 +135,7 @@ int process_icmp(network_packet_info_t *np, icmp_header_t *header, int length, u
 			return -1;
 		}
 
-		memcpy(output, header, length);
+		MEMCPY(output, header, length);
 		oh = (icmp_header_t *)output;
 		oh->code = 0;
 		oh->type = ICMP_TYPE_ECHO_REPLY;
@@ -415,7 +415,7 @@ int process_ipv4(network_packet_info_t *np, struct ip4_header *header, int lengt
 						output_length - net->net_ip4_header_size);
 			if ((NETWORK_ERROR_PORT_NOT_OPEN == res) && (net->net_my_ip_addr == our_ip)) // No open port, and it wasn't a broadcast.
 			{
-				memcpy(output + net->net_ip4_header_size + sizeof(icmp_header_t), header, 64);
+				MEMCPY(output + net->net_ip4_header_size + sizeof(icmp_header_t), header, 64);
 				icmph = (icmp_header_t *)(output + net->net_ip4_header_size);
 				icmph->type = ICMP_TYPE_DESTINATION_UNREACHABLE;
 				icmph->code = ICMP_CODE_DESTINATION_PORT_UNREACHABLE;
@@ -435,7 +435,7 @@ int process_ipv4(network_packet_info_t *np, struct ip4_header *header, int lengt
 		default:
 			if (net->net_my_ip_addr == our_ip) // Not a broadcast.
 			{
-				memcpy(output + net->net_ip4_header_size + sizeof(icmp_header_t), header, 64);
+				MEMCPY(output + net->net_ip4_header_size + sizeof(icmp_header_t), header, 64);
 				icmph = (icmp_header_t *)(output + np->net->net_ip4_header_size);
 				icmph->type = ICMP_TYPE_DESTINATION_UNREACHABLE;
 				icmph->code = ICMP_CODE_DESTINATION_PROTOCOL_UNREACHABLE;

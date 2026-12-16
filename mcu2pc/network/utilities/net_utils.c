@@ -4,7 +4,7 @@
 *  Created on: Feb 11, 2021
 *      Author: Andras Zsoter
 *
-*      Copyright (c) Andras Zsoter 2021-2025.
+*      Copyright (c) Andras Zsoter 2021-2026.
 *
 * Permission is hereby granted, free of charge, to any person obtaining a copy
 * of this software and associated documentation files (the "Software"), to deal
@@ -130,7 +130,7 @@ int tcp_connect_to_server(const ip_address_t *ip, uint16_t our_port, uint16_t pe
 
 	memset(&address, 0, sizeof(address));
 	address.sin_family = family;
-	memcpy(&(address.sin_addr), ip, sizeof(ip_address_t));
+	MEMCPY(&(address.sin_addr), ip, sizeof(ip_address_t));
 	address.sin_port = htons(peer_port);
 
 	res = socket_connect(s, (struct sockaddr *)&address, sizeof(address), 0);

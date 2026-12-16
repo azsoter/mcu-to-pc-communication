@@ -4,7 +4,7 @@
 *  Created on: Oct 14, 2023
 *      Author: Andras Zsoter
 *
-*      Copyright (c) Andras Zsoter 2023-2025.
+*      Copyright (c) Andras Zsoter 2023-2026.
 *
 * Permission is hereby granted, free of charge, to any person obtaining a copy
 * of this software and associated documentation files (the "Software"), to deal
@@ -91,7 +91,7 @@ void ppp_reset_state(ppp_state_t *ppp)
 	memset(ppp->peer_interface_id,0,sizeof(ppp->peer_interface_id));
 
 #if defined(PPP_IPV6_INTERFACE_ID)
-	memcpy(ppp->our_interface_id, ipv6_interface_id, sizeof(ipv6_interface_id));
+	MEMCPY(ppp->our_interface_id, ipv6_interface_id, sizeof(ipv6_interface_id));
 #else
 	memset(ppp->our_interface_id,0,sizeof(ppp->our_interface_id));
 #endif

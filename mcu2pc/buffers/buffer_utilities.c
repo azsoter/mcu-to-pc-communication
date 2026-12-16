@@ -4,7 +4,7 @@
 *  Created on: Sep 28, 2024
 *      Author: Andras Zsoter
 *
-*      Copyright (c) Andras Zsoter 2024-2025.
+*      Copyright (c) Andras Zsoter 2024-2026.
 *
 * Permission is hereby granted, free of charge, to any person obtaining a copy
 * of this software and associated documentation files (the "Software"), to deal
@@ -66,7 +66,7 @@ size_t Buffer_AppendBytes(buffer_header_t *mb, const uint8_t  *b, size_t length)
 
 	if (0 != len)
 	{
-		memcpy(&(mb->data[mb->data_length]), b, length);
+		MEMCPY(&(mb->data[mb->data_length]), b, length);
 		mb->data_length += length;
 	}
 

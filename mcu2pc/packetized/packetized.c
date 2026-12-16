@@ -4,7 +4,7 @@
 *  Created on: Aug 31, 2020
 *      Author: Andras Zsoter
 *
-*      Copyright (c) Andras Zsoter 2020-2025.
+*      Copyright (c) Andras Zsoter 2020-2026.
 *
 * Permission is hereby granted, free of charge, to any person obtaining a copy
 * of this software and associated documentation files (the "Software"), to deal
@@ -465,7 +465,7 @@ int packetized_ProcessPayload_System(PacketizedProtoHandler_t *pph, const Packet
 				time = host_to_little_endian64(time);
 				tmp_buff[0] = buffer[0];
 				tmp_buff[1] = buffer[1];
-				memcpy(tmp_buff + 2, &time, 8);
+				MEMCPY(tmp_buff + 2, &time, 8);
 				packetized_SendReply(pph, h, tmp_buff, 10);
 				return PACKET_PAYLOAD_PROCESS_FINISHED;
 			}
@@ -476,7 +476,7 @@ int packetized_ProcessPayload_System(PacketizedProtoHandler_t *pph, const Packet
 			property = little_endian_to_host16(property);
 			if (PACKETIZED_SYSTEM_PROPERTY_TIME == property)
 			{
-				memcpy(&time, buffer + 2, 8); // memcpy() in case it is not-aligned.
+				MEMCPY(&time, buffer + 2, 8); // memcpy() not a type cast, in case it is not-aligned.
 				time = little_endian_to_host64(time);
 				set_system_time(time);
 				return PACKET_PAYLOAD_PROCESS_SUCCESS;

@@ -4,7 +4,7 @@
 *  Created on: Sep 12, 2024
 *      Author: Andras Zsoter
 *
-*      Copyright (c) Andras Zsoter 2024-2025.
+*      Copyright (c) Andras Zsoter 2024-2026.
 *
 * Permission is hereby granted, free of charge, to any person obtaining a copy
 * of this software and associated documentation files (the "Software"), to deal
@@ -520,7 +520,7 @@ void dns_save_information_from_response(uint16_t id, const uint8_t *p, uint16_t 
 				// This really only works for an IPv6 address, but we have already filtered out IPv4.
 				else if ((sizeof(ip_address_t) == byte_count) && (DNS_RR_TYPE_AAAA == dns_outstanding_hostname_queries[i].query_type))
 				{
-					memcpy(&(dns_outstanding_hostname_queries[i].ip), p, sizeof(ip_address_t));
+					MEMCPY(&(dns_outstanding_hostname_queries[i].ip), p, sizeof(ip_address_t));
 				}
 #endif
 				else

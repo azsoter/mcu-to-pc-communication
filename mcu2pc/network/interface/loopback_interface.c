@@ -4,7 +4,7 @@
 *  Created on: Feb 17, 2021
 *      Author: Andras Zsoter
 *
-*      Copyright (c) Andras Zsoter 2021-2025.
+*      Copyright (c) Andras Zsoter 2021-2026.
 *
 * Permission is hereby granted, free of charge, to any person obtaining a copy
 * of this software and associated documentation files (the "Software"), to deal
@@ -172,7 +172,7 @@ int LoopbackTransmitData(const uint8_t *data, uint16_t length, int is_ipv6, uint
 	}
 
 	mb->data = mb->buffer;
-	memcpy(mb->data, data, length);
+	MEMCPY(mb->data, data, length);
 	mb->data_length = length;
 
 	res = LoopbackTransmitBuffer(mb, is_ipv6, timeout_ms);

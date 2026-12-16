@@ -4,7 +4,7 @@
 *  Created on: Oct 30, 2023
 *      Author: Andras Zsoter
 *
-*      Copyright (c) Andras Zsoter 2023-2025.
+*      Copyright (c) Andras Zsoter 2023-2026.
 *
 * Permission is hereby granted, free of charge, to any person obtaining a copy
 * of this software and associated documentation files (the "Software"), to deal
@@ -225,7 +225,7 @@ void ppp_process_chap_packet(ppp_state_t *ppp, uint8_t *packet)
 			peer_name_length = sizeof(peer_name) - 1;
 		}
 
-		memcpy(peer_name, packet + 5 + packet[4], peer_name_length);
+		MEMCPY(peer_name, packet + 5 + packet[4], peer_name_length);
 		peer_name[peer_name_length] = 0;
 #if defined(NETWORK_VERBOSE_PPP_AUTH)
 		if (0 != (network_verbose & NETWORK_VERBOSE_PPP_AUTH))

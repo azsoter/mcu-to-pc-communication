@@ -4,7 +4,7 @@
 *  Created on: Dec 08, 2024
 *      Author: Andras Zsoter
 *
-*      Copyright (c) Andras Zsoter 2024-2025.
+*      Copyright (c) Andras Zsoter 2024-2026.
 *
 * Permission is hereby granted, free of charge, to any person obtaining a copy
 * of this software and associated documentation files (the "Software"), to deal
@@ -161,7 +161,7 @@ int32_t ping(ip_address_t *ip, uint16_t seq_no, uint32_t timeout_ms)
 	*((uint32_t *)(echo + 1)) = htonl(t32);
 #else
 	now = HiresTime();
-	memcpy(echo + 1, &now, sizeof(now));
+	MEMCPY(echo + 1, &now, sizeof(now));
 #endif
 	length += sizeof(now);
 
@@ -247,7 +247,7 @@ void handle_incoming_echo_reply(network_packet_info_t *np, icmp_header_t *icmph)
 			if (pending_pings[id].busy && IP_EQ(np->peer_ip, pending_pings[id].ip) && (pending_pings[id].seq_no == ntohs(echo->sequence_number)))
 			{
 				// PUTS("Recording details.\r\n");
-				memcpy(&t0, echo + 1, sizeof(t0));
+				MEMCPY(&t0, echo + 1, sizeof(t0));
 				//t0 = *((uint32_t *)(echo + 1));
 				dt = now - t0;
 				pending_pings[id].delta_t_us = (uint32_t)HiresToMicroseconds(dt);

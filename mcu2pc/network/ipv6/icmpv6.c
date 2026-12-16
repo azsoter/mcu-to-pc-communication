@@ -4,7 +4,7 @@
 *  Created on: Aug 18, 2023
 *      Author: Andras Zsoter
 *
-*      Copyright (c) Andras Zsoter 2023-2025.
+*      Copyright (c) Andras Zsoter 2023-2026.
 *
 * Permission is hereby granted, free of charge, to any person obtaining a copy
 * of this software and associated documentation files (the "Software"), to deal
@@ -636,7 +636,7 @@ int process_icmpv6(network_packet_info_t *np, icmpv6_header_t *header, int lengt
 					return -1;
 				}
 
-				memcpy(output, header, length);
+				MEMCPY(output, header, length);
 				oh = (icmpv6_header_t *)output;
 				oh->code = 0;
 				oh->type = ICMPv6_TYPE_ECHO_REPLY;
@@ -935,8 +935,8 @@ int process_icmpv6(network_packet_info_t *np, icmpv6_header_t *header, int lengt
 								{
 									if (64 == net->net_ipv6_gateway.prefix_length)
 									{
-										memcpy(net->net_ipv6_gateway.my_ipv6_slaac_address.bytes, net->net_ipv6_gateway.prefix.bytes, 8);
-										memcpy(net->net_ipv6_gateway.my_ipv6_slaac_address.bytes + 8, net->net_my_link_local_ip6_address.bytes + 8, 8);
+										MEMCPY(net->net_ipv6_gateway.my_ipv6_slaac_address.bytes, net->net_ipv6_gateway.prefix.bytes, 8);
+										MEMCPY(net->net_ipv6_gateway.my_ipv6_slaac_address.bytes + 8, net->net_my_link_local_ip6_address.bytes + 8, 8);
 										net->net_ipv6_gateway.ipv6_slaac_address_is_set = 1;
 										//net->net_ipv6_retransmit_count = IPV6_MAX_MULTICAST_SOLICIT;
 #if defined(NETWORK_VERBOSE)

@@ -4,7 +4,7 @@
 *  Created on: Oct 22, 2023
 *      Author: Andras Zsoter
 *
-*      Copyright (c) Andras Zsoter 2023-2025.
+*      Copyright (c) Andras Zsoter 2023-2026.
 *
 * Permission is hereby granted, free of charge, to any person obtaining a copy
 * of this software and associated documentation files (the "Software"), to deal
@@ -128,7 +128,7 @@ static void ipv6cp_process_config_options(ppp_state_t *ppp, uint8_t *options, ui
 #endif
 				if (10 == option_length)
 				{
-					memcpy(ppp->peer_interface_id, p + 2, 8);
+					MEMCPY(ppp->peer_interface_id, p + 2, 8);
 					rec[cnt] = PPP_CODE_CONFIG_ACK;
 					acks++;
 				}
@@ -137,7 +137,7 @@ static void ipv6cp_process_config_options(ppp_state_t *ppp, uint8_t *options, ui
 				{
 					ppp->peer_interface_id[0] = 0;
 					ppp->peer_interface_id[1] = 0;
-					memcpy(ppp->peer_interface_id + 2 , p + 2, 6);
+					MEMCPY(ppp->peer_interface_id + 2 , p + 2, 6);
 					rec[cnt] = PPP_CODE_CONFIG_ACK;
 					acks++;
 				}

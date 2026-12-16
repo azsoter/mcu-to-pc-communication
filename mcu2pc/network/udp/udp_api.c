@@ -4,7 +4,7 @@
 *  Created on: Dec 7, 2020
 *      Author: Andras Zsoter
 *
-*      Copyright (c) Andras Zsoter 2020-2025.
+*      Copyright (c) Andras Zsoter 2020-2026.
 *
 * Permission is hereby granted, free of charge, to any person obtaining a copy
 * of this software and associated documentation files (the "Software"), to deal
@@ -183,7 +183,7 @@ int udp_trasnmit_packet(network_packet_info_t *np, const uint8_t *buff, int len)
 	int headers_length;
 
 	buffer = get_tl_transmit_buffer();
-	memcpy(buffer + np->payload_offset + sizeof(udp_header_t), buff, len);
+	MEMCPY(buffer + np->payload_offset + sizeof(udp_header_t), buff, len);
 	headers_length = add_all_headers_for_udp(buffer, np, len);
 	// print_all_low_level_headers(np->net, buffer);
 	res = NetInterface_Transmit_DataPacket(np, buffer, len + headers_length, NETWORK_USE_DEFAULT_TIMEOUT);
@@ -311,7 +311,7 @@ int udp_retrieve_input_packet(udp_socket_t *con, uint8_t *dst_buffer, int len, i
 	if (0 != con->input_is_valid)
 	{
 		cnt = (len < con->input_length) ? len : con->input_length;
-		memcpy(dst_buffer, con->input_buffer, cnt);
+		MEMCPY(dst_buffer, con->input_buffer, cnt);
 		*ip_address = con->their_ip_address;
 #if defined(NETWORK_IPV6_SUPPORTED)
 		*is_ipv6 = con->input_is_ipv6;
@@ -372,7 +372,7 @@ int process_udp_socket_data(network_packet_info_t *np, const uint8_t *buffer, in
     {
     		if ((IP_EQ(udps->their_ip_address, np->peer_ip) && (udps->their_port == np->peer_port)))
     		{
-    			memcpy(udps->input_buffer, buffer, cnt);
+    			MEMCPY(udps->input_buffer, buffer, cnt);
     			udps->input_length = cnt;
     			// IP:port are already filled in for a connected UDP socket, don't touch those.
     			udps->input_is_valid = 1;
@@ -388,7 +388,7 @@ int process_udp_socket_data(network_packet_info_t *np, const uint8_t *buffer, in
   	else
   	{
   		// Unconnected UDP socket, just buffer any packet that comes in, and remember where it came from.
-		memcpy(udps->input_buffer, buffer, cnt);
+		MEMCPY(udps->input_buffer, buffer, cnt);
 		udps->input_length = cnt;
 		udps->their_ip_address = np->peer_ip;
 		udps->their_port = np->peer_port;
