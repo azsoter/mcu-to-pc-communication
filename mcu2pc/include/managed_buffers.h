@@ -4,7 +4,7 @@
 *  Created on: Oct 16, 2020
 *      Author: Andras Zsoter
 *
-*      Copyright (c) Andras Zsoter 2021-2025.
+*      Copyright (c) Andras Zsoter 2021-2026.
 *
 * Permission is hereby granted, free of charge, to any person obtaining a copy
 * of this software and associated documentation files (the "Software"), to deal
@@ -48,8 +48,9 @@ struct buffer_header
 };
 typedef struct buffer_header buffer_header_t;
 
-#define MANAGED_BUFFER_TAG_POOLED  0x01
-#define MANAGED_BUFFER_TAG_SPECIAL 0x02
+#define MANAGED_BUFFER_TAG_POOLED		0x01
+#define MANAGED_BUFFER_TAG_SPECIAL		0x02
+#define MANAGED_BUFFER_TAG_NETWORK_TX	0x04
 
 extern void ResetBuffer(buffer_header_t *mb);
 extern buffer_header_t *GetPooledBuffer(OS_SYS_Time timeout);
