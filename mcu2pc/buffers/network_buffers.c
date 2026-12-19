@@ -29,18 +29,65 @@
 // An interface to handle physical transmit buffers wrapped into managed buffer structures.
 
 #include <network_buffers.h>
+#include <ethernet.h>
 
-buffer_header_t *GetTransmitBuffer(network_interface_t *net, OS_SYS_Time timeout)
+buffer_header_t *GetNetworkTransmitBuffer(network_interface_t *net, OS_SYS_Time timeout)
 {
+	buffer_header_t *mb;
+
 	if (0 == net)
 	{
-		return 0;
+		return (buffer_header_t *)0;
 	}
 
-	return 0;
+	switch(net->interface_type)
+	{
+#if defined(NETWORK_ETHERNET_SUPPORTED) && defined(NETWORK_PROTOCOLS_USE_HW_TX_BUFFERS)
+		case NetIF_Ethernet:
+			mb = Ethernet_Get_Transmit_Buffer(net, timeout);
+			break;
+#endif
+		case NetIF_Undefined:
+			mb = 0;
+			break;
+		default:
+			mb = GetPooledBuffer(timeout);
+			break;
+	}
+
+	return mb;
 }
 
-int ReleaseTransmitBuffer(buffer_header_t *mb, OS_SYS_Time timeout)
+int ReleaseNetworkTransmitBuffer(network_interface_t *net, buffer_header_t *mb, OS_SYS_Time timeout)
 {
+	int res;
+
+	if (0 == mb)
+	{
+		return -1;
+	}
+
+	if (MANAGED_BUFFER_TAG_POOLED == mb->tag)
+	{
+		return ReleasePooledBuffer(mb, timeout);
+	}
+
+	if (0 == net)
+	{
+		return -1;
+	}
+
+	switch(net->interface_type)
+	{
+#if defined(NETWORK_ETHERNET_SUPPORTED) && defined(NETWORK_PROTOCOLS_USE_HW_TX_BUFFERS)
+		case NetIF_Ethernet:
+			res = Ethernet_Release_Transmit_Buffer(net, mb, timeout);
+			break;
+#endif
+		default:
+			res = -1;
+			break;
+	}
+	return res;
 
 }

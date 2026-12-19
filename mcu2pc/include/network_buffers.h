@@ -36,6 +36,14 @@ extern "C" {
 #include <managed_buffers.h>
 #include <network.h>
 
+// Get a buffer preferred for building a packet to transmit on a network interface.
+// If the buffers used by the hardware are managed in some way one of those shoudl be returned,
+// otherwise just get a managed buffer from the pool.
+extern buffer_header_t *GetNetworkTransmitBuffer(network_interface_t *net, OS_SYS_Time timeout);
+
+// Release a transmit buffer that was returned by GetNetworkTransmitBuffer().
+extern int ReleaseNetworkTransmitBuffer(network_interface_t *net, buffer_header_t *mb, OS_SYS_Time timeout);
+
 #ifdef __cplusplus
 }
 #endif

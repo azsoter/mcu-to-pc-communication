@@ -4,7 +4,7 @@
 *  Created on: Feb 5, 2021
 *      Author: Andras Zsoter
 *
-*      Copyright (c) Andras Zsoter 2021-2025.
+*      Copyright (c) Andras Zsoter 2021-2026.
 *
 * Permission is hereby granted, free of charge, to any person obtaining a copy
 * of this software and associated documentation files (the "Software"), to deal
@@ -80,7 +80,20 @@ extern int ethernet_transmit_buffer(const network_interface_t *net, buffer_heade
 #define Ethernet_Transmit_Buffer(NET, MB, TO_MS) ethernet_transmit_buffer(NET, MB, TO_MS)
 #endif
 
-//extern int Ethernet_Transmit_Buffer(const network_interface_t *net, buffer_header_t *mb, uint32_t timeout_ms);
+#if defined(NETWORK_PROTOCOLS_USE_HW_TX_BUFFERS)
+// Get a hardware transmit buffer for an Ethernet device.
+// The idea is that higher level protocols can build packets directly in the transmit buffer so as to avoid unnecessary copying.
+// Implementation must be provided by the target specific code for the supported devices.
+extern buffer_header_t *ethernet_get_transmit_buffer(network_interface_t *net, OS_SYS_Time timeout_ticks);
+#define Ethernet_Get_Transmit_Buffer(NET, TIMEOUT) ethernet_get_transmit_buffer(NET, TIMEOUT)
+
+// Release a hardware transmit buffer on the Ethernet device.
+// It is included for completeness but normally Ethernet_TransmitBuffer() releases the buffer so this function is usually
+// not called from higher level code.
+// Implementation must be provided by the target specific code for the supported devices.
+extern int ethernet_release_transmit_buffer(network_interface_t *net, buffer_header_t *mb, OS_SYS_Time timeout_ticks);
+#define Ethernet_Release_Transmit_Buffer(NET, MB, TIMEOUT) ethernet_release_transmit_buffer(NET, MB, TIMEOUT)
+#endif
 
 extern int ethernet_hardware_init(network_interface_t *net);
 extern network_interface_t *ethernet_init(void);

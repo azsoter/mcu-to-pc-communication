@@ -39,6 +39,7 @@
 #include <packetized_datagram.h>
 #include <calculate_crc.h>
 #include <managed_buffers.h>
+#include <network_buffers.h>
 #include <hires_time.h>
 #include <datagram_proto_interface.h>
 #include <datagram_proto_handler.h>
@@ -333,7 +334,8 @@ int SendWrappedSegmented_multipass_with_window(PacketizedProtoHandler_t *pph, Da
 
 			if (0 == dgh->AckedMap[i / dgh->SegmentSize])
 			{
-				mb = GetPooledBuffer(OS_SYS_TIMEOUT_FOREVER);
+				//mb = GetPooledBuffer(OS_SYS_TIMEOUT_FOREVER);
+				mb = GetNetworkTransmitBuffer(dgh->ConnectionDetails.net, OS_SYS_TIMEOUT_FOREVER);
 
 				if (0 == mb)
 				{
