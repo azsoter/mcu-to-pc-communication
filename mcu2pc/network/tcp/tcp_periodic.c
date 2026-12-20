@@ -34,6 +34,7 @@
 #include <os_sys.h>
 #include <printing.h>
 #include <tl_xmit_buffer.h>
+#include <network_buffers.h>
 // ---------------------------------------------------------------------------
 int tcp_transmit_packet(tcp_connection_t *con, uint8_t *buffer, int len)
 {
@@ -43,12 +44,28 @@ int tcp_transmit_packet(tcp_connection_t *con, uint8_t *buffer, int len)
 	return (0 > res) ? -1 : 0;
 }
 
+int tcp_transmit_buffer(tcp_connection_t *con, buffer_header_t *mb)
+{
+	int res = NetInterface_Transmit_Buffer(&(con->connection_details), mb, NETWORK_USE_DEFAULT_TIMEOUT);
+	NetStats.tcp_tx++;
+	return (0 > res) ? -1 : 0;
+}
+
 int tcp_transmit_data(tcp_connection_t *con)
 {
 	int res;
 	int len;
-	uint8_t *buffer = get_tl_transmit_buffer();
+	uint8_t *buffer;
+	buffer_header_t *mb;
 
+	mb = GetNetworkTransmitBuffer(con->connection_details.net, OS_SYS_TIMEOUT_FOREVER);
+
+	if (0 == mb)
+	{
+		return -1;
+	}
+
+	buffer = mb->data;
 	len = tcp_prepare_buffer(con, buffer + con->connection_details.payload_offset);
 	len += add_ip_and_hardware_headers(buffer, &(con->connection_details), len);
 
@@ -60,15 +77,25 @@ int tcp_transmit_data(tcp_connection_t *con)
 		HEXDUMP(buffer, len);
 	}
 #endif
-	res = tcp_transmit_packet(con, buffer, len);
-	release_tl_transmit_buffer(buffer);
+	mb->data_length = len;
+	res = tcp_transmit_buffer(con, mb);
 	return res;
 }
 
 int tcp_send_syn(tcp_connection_t *con)
 {
 	int res, len;
-	uint8_t *buffer = get_tl_transmit_buffer();
+	uint8_t *buffer;
+	buffer_header_t *mb;
+
+	mb = GetNetworkTransmitBuffer(con->connection_details.net, OS_SYS_TIMEOUT_FOREVER);
+
+	if (0 == mb)
+	{
+		return -1;
+	}
+
+	buffer = mb->data;
 	tcp_segment_header_t *oh = (tcp_segment_header_t *)(buffer + con->connection_details.payload_offset);
 	con->out_flags = TCP_FLAG_SYN;
 	len = create_sync_header(con, oh, con->out_flags, con->mss);
@@ -81,15 +108,25 @@ int tcp_send_syn(tcp_connection_t *con)
 		HEXDUMP(buffer, len);
 	}
 #endif
-	res = tcp_transmit_packet(con, buffer, len);
-	release_tl_transmit_buffer(buffer);
+	mb->data_length = len;
+	res = tcp_transmit_buffer(con, mb);
 	return res;
 }
 
 int tcp_send_probe(tcp_connection_t *con)
 {
 	int res, len;
-	uint8_t *buffer = get_tl_transmit_buffer();
+	uint8_t *buffer;
+	buffer_header_t *mb;
+
+	mb = GetNetworkTransmitBuffer(con->connection_details.net, OS_SYS_TIMEOUT_FOREVER);
+
+	if (0 == mb)
+	{
+		return -1;
+	}
+
+	buffer = mb->data;
 	tcp_segment_header_t *oh = (tcp_segment_header_t *)(buffer + con->connection_details.payload_offset);
 	con->out_flags = TCP_FLAG_ACK;
 	len = create_probe_header(con, oh);
@@ -102,21 +139,31 @@ int tcp_send_probe(tcp_connection_t *con)
 		HEXDUMP(buffer, len);
 	}
 #endif
-	res = tcp_transmit_packet(con, buffer, len);
-	release_tl_transmit_buffer(buffer);
+	mb->data_length = len;
+	res = tcp_transmit_buffer(con, mb);
 	return res;
 }
 
 int tcp_send_reset(tcp_connection_t *con)
 {
 	int res, len;
-	uint8_t *buffer = get_tl_transmit_buffer();
+	uint8_t *buffer;
+	buffer_header_t *mb;
+
+	mb = GetNetworkTransmitBuffer(con->connection_details.net, OS_SYS_TIMEOUT_FOREVER);
+
+	if (0 == mb)
+	{
+		return -1;
+	}
+
+	buffer = mb->data;
 	tcp_segment_header_t *oh = (tcp_segment_header_t *)(buffer + con->connection_details.payload_offset);
 	con->out_flags = TCP_FLAG_RST|TCP_FLAG_ACK;
 	len = create_tcp_segment_header(&(con->connection_details), oh, 0, con->out_flags, 0, con->our_seqno, con->their_seqno);;
 	len += add_ip_and_hardware_headers(buffer, &(con->connection_details), len);
-	res = tcp_transmit_packet(con, buffer, len);
-	release_tl_transmit_buffer(buffer);
+	mb->data_length = len;
+	res = tcp_transmit_buffer(con, mb);
 	return res;
 }
 

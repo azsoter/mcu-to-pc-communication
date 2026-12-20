@@ -39,6 +39,7 @@
 #include <ipv6_routing.h>
 #endif
 #include <network_routing.h>
+#include <network_buffers.h>
 #include <tl_xmit_buffer.h>
 #include <arp_tables.h>
 #include <printing.h>
@@ -179,15 +180,24 @@ udp_socket_t *find_udp_socket(uint16_t dest_port)
 int udp_trasnmit_packet(network_packet_info_t *np, const uint8_t *buff, int len)
 {
 	int res;
-	uint8_t *buffer;
 	int headers_length;
+	uint8_t *buffer;
+	buffer_header_t *mb;
 
-	buffer = get_tl_transmit_buffer();
+	mb = GetNetworkTransmitBuffer(np->net, OS_SYS_TIMEOUT_FOREVER);
+
+	if (0 == mb)
+	{
+		return -1;
+	}
+
+	buffer = mb->data;
+
 	MEMCPY(buffer + np->payload_offset + sizeof(udp_header_t), buff, len);
 	headers_length = add_all_headers_for_udp(buffer, np, len);
 	// print_all_low_level_headers(np->net, buffer);
-	res = NetInterface_Transmit_DataPacket(np, buffer, len + headers_length, NETWORK_USE_DEFAULT_TIMEOUT);
-	release_tl_transmit_buffer(buffer);
+	mb->data_length = len + headers_length;
+	res = NetInterface_Transmit_Buffer(np, mb, NETWORK_USE_DEFAULT_TIMEOUT);
 	return (0 == res) ? (len + headers_length) : -1;
 }
 
